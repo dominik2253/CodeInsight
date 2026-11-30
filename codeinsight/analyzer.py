@@ -42,3 +42,45 @@ def validate_source(source):
     ast.parse(source)
 
     return True
+
+def find_functions(source):
+    """
+    Find all function definitions in Python source code.
+
+    Args:
+        source: Python source code as string.
+
+    Returns:
+        list: Found function definitions.
+    """
+
+    tree = ast.parse(source)
+
+    functions = []
+
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            functions.append(node)
+
+    return functions
+
+def get_function_info(function):
+    """
+    Extract basic information from a function node.
+
+    Args:
+        function: AST function node.
+
+    Returns:
+        dict: Information about the function.
+    """
+
+    return {
+        "name": function.name,
+        "type": "async" if isinstance(function, ast.AsyncFunctionDef) else "regular",
+        "line": function.lineno,
+        "parameters": [
+            arg.arg for arg in function.args.args
+        ],
+        "docstring": ast.get_docstring(function)
+    }
