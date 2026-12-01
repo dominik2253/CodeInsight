@@ -1,6 +1,7 @@
 from pathlib import Path
 import ast
 
+
 def load_source(file_path):
     """
     Load Python source code from a file.
@@ -10,6 +11,10 @@ def load_source(file_path):
 
     Returns:
         str: Source code.
+
+    Raises:
+        FileNotFoundError: If the file does not exist.
+        ValueError: If the path is not a file or has an invalid extension.
     """
 
     file_path = Path(file_path)
@@ -24,6 +29,7 @@ def load_source(file_path):
         raise ValueError("File must have a .py extension")
 
     return file_path.read_text(encoding="utf-8")
+
 
 def validate_source(source):
     """
@@ -42,6 +48,7 @@ def validate_source(source):
     ast.parse(source)
 
     return True
+
 
 def find_functions(source):
     """
@@ -64,6 +71,7 @@ def find_functions(source):
 
     return functions
 
+
 def get_function_info(function):
     """
     Extract basic information from a function node.
@@ -79,8 +87,184 @@ def get_function_info(function):
         "name": function.name,
         "type": "async" if isinstance(function, ast.AsyncFunctionDef) else "regular",
         "line": function.lineno,
-        "parameters": [
-            arg.arg for arg in function.args.args
-        ],
-        "docstring": ast.get_docstring(function)
+        "parameters": get_parameters(function),
+        "return_annotation": ast.unparse(function.returns)
+        if function.returns else None,
+        "docstring": ast.get_docstring(function),
+        "calls": get_function_calls(function)
     }
+
+
+class FunctionCallVisitor(ast.NodeVisitor):
+    """
+    AST visitor that identifies function calls within a function body.
+
+    Collects called function names while excluding calls inside nested
+    functions, asynchronous functions, and lambda expressions.
+    """
+
+    def __init__(self):
+        """
+        Initialize the visitor and its function call collection.
+        """
+        self.calls = []
+
+    def visit_Call(self, node):
+        """
+        Identify a function call and collect its name.
+
+        Args:
+            node: AST call node.
+        """
+
+        call_name = get_call_name(node.func)
+
+        if call_name:
+            self.calls.append(call_name)
+
+        self.generic_visit(node)
+
+    def visit_FunctionDef(self, node):
+        """
+        Skip nested function definitions during AST traversal.
+
+        Args:
+            node: AST function definition node.
+        """
+        pass
+
+    def visit_AsyncFunctionDef(self, node):
+        """
+        Skip nested asynchronous function definitions during AST traversal.
+
+        Args:
+            node: AST asynchronous function definition node.
+        """
+        pass
+
+    def visit_Lambda(self, node):
+        """
+        Skip lambda expressions during AST traversal.
+
+        Args:
+            node: AST lambda expression node.
+        """
+        pass
+
+
+def get_call_name(node):
+    """
+    Extract the full name of a function call from an AST node.
+
+    Supports direct function calls and attribute-based calls,
+    including nested attributes.
+
+    Args:
+        node: AST node representing the called object.
+
+    Returns:
+        str or None: Full function name, or None if it cannot be identified.
+    """
+
+    if isinstance(node, ast.Name):
+        return node.id
+
+    elif isinstance(node, ast.Attribute):
+        parent = get_call_name(node.value)
+
+        if parent:
+            return f"{parent}.{node.attr}"
+
+    return None
+
+
+def get_function_calls(function):
+    """
+    Find unique function calls within a function body.
+
+    Args:
+        function: AST function definition node.
+
+    Returns:
+        list: Unique function names in their order of appearance.
+    """
+
+    visitor = FunctionCallVisitor()
+
+    for statement in function.body:
+        visitor.visit(statement)
+
+    return list(dict.fromkeys(visitor.calls))
+
+
+def get_parameters(function):
+    """
+    Extract detailed information about function parameters.
+
+    Args:
+        function: AST function node.
+
+    Returns:
+        list: Parameter information including names, types,
+              default values and parameter kinds.
+    """
+
+    parameters = []
+
+    args = function.args
+
+    positional_args = args.posonlyargs + args.args
+
+    defaults_start = len(positional_args) - len(args.defaults)
+
+    for index, arg in enumerate(positional_args):
+
+        default_index = index - defaults_start
+
+        default = None
+
+        if default_index >= 0:
+            default = ast.unparse(args.defaults[default_index])
+
+        parameters.append({
+            "name": arg.arg,
+            "kind": (
+                "positional_only"
+                if index < len(args.posonlyargs)
+                else "positional_or_keyword"
+            ),
+            "annotation": ast.unparse(arg.annotation)
+            if arg.annotation else None,
+            "default": default
+        })
+
+    if args.vararg:
+        parameters.append({
+            "name": args.vararg.arg,
+            "kind": "var_positional",
+            "annotation": ast.unparse(args.vararg.annotation)
+            if args.vararg.annotation else None,
+            "default": None
+        })
+
+    for arg, default in zip(args.kwonlyargs, args.kw_defaults):
+
+        parameters.append({
+            "name": arg.arg,
+            "kind": "keyword_only",
+            "annotation": ast.unparse(arg.annotation)
+            if arg.annotation else None,
+            "default": ast.unparse(default)
+            if default is not None else None
+        })
+
+    if args.kwarg:
+        parameters.append({
+            "name": args.kwarg.arg,
+            "kind": "var_keyword",
+            "annotation": ast.unparse(args.kwarg.annotation)
+            if args.kwarg.annotation else None,
+            "default": None
+        })
+
+    return parameters
