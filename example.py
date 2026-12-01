@@ -1,20 +1,11 @@
-def calculate(a, b):
-    """Calculate the sum of two numbers."""
-    result = helper(a)
-    return max(result, b)
+def calculate(data):
+    cleaned = clean_data(data)
+    return calculate_average(cleaned)
 
 
-def helper(value):
-    """Multiply value by two."""
-    return value * 2
+def clean_data(data):
+    return data.strip()
 
 
-def greet(name):
-    """Print a greeting."""
-    print(f"Hello {name}")
-    print(f"Welcome {name}")
-
-
-async def download_data(url):
-    """Download data from a URL."""
-    pass
+def calculate_average(data):
+    return sum(data) / len(data)

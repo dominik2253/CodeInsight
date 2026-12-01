@@ -72,12 +72,13 @@ def find_functions(source):
     return functions
 
 
-def get_function_info(function):
+def get_function_info(function, all_functions): 
     """
     Extract basic information from a function node.
 
     Args:
         function: AST function node.
+        all_functions: List of all discovered function nodes.
 
     Returns:
         dict: Information about the function.
@@ -90,8 +91,11 @@ def get_function_info(function):
         "parameters": get_parameters(function),
         "return_annotation": ast.unparse(function.returns)
         if function.returns else None,
+        "return_values": get_return_values(function),
         "docstring": ast.get_docstring(function),
+        "dependencies": get_dependencies(function, all_functions),
         "calls": get_function_calls(function)
+        
     }
 
 
@@ -268,3 +272,74 @@ def get_parameters(function):
         })
 
     return parameters
+
+class ReturnValueVisitor(ast.NodeVisitor):
+    """
+    AST visitor that collects return statements
+    while preserving their source order.
+    """
+
+    def __init__(self):
+        self.return_values = []
+
+    def visit_Return(self, node):
+        if node.value is None:
+            self.return_values.append(None)
+        else:
+            self.return_values.append(ast.unparse(node.value))
+
+    def visit_FunctionDef(self, node):
+        pass
+
+    def visit_AsyncFunctionDef(self, node):
+        pass
+
+    def visit_Lambda(self, node):
+        pass
+
+
+def get_return_values(function):
+    """
+    Extract return statements from a function
+    in their source order.
+
+    Args:
+        function: AST function node.
+
+    Returns:
+        list: Return expressions found in the function.
+    """
+
+    visitor = ReturnValueVisitor()
+
+    for statement in function.body:
+        visitor.visit(statement)
+
+    return visitor.return_values
+
+def get_dependencies(function, all_functions):
+    """
+    Identify dependencies on other functions
+    defined in the analyzed source file.
+
+    Args:
+        function: AST function node.
+        all_functions: List of all discovered functions.
+
+    Returns:
+        list: Names of functions called within this function
+              that are also defined in the source file.
+    """
+
+    function_names = {
+        item.name for item in all_functions
+    }
+
+    calls = get_function_calls(function)
+
+    dependencies = [
+        call for call in calls
+        if call in function_names
+    ]
+
+    return dependencies
