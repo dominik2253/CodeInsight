@@ -1,6 +1,6 @@
 from pathlib import Path
 import ast
-
+import builtins
 
 def load_source(file_path):
     """
@@ -94,17 +94,19 @@ def get_function_info(function, all_functions):
         "return_values": get_return_values(function),
         "docstring": ast.get_docstring(function),
         "dependencies": get_dependencies(function, all_functions),
-        "calls": get_function_calls(function)
-        
+        "calls": get_function_calls(function),
+        "call_details": get_call_details(function, all_functions)
     }
+
 
 
 class FunctionCallVisitor(ast.NodeVisitor):
     """
     AST visitor that identifies function calls within a function body.
 
-    Collects called function names while excluding calls inside nested
-    functions, asynchronous functions, and lambda expressions.
+    Collects called function names and their types while excluding
+    calls inside nested functions, asynchronous functions,
+    and lambda expressions.
     """
 
     def __init__(self):
@@ -115,7 +117,7 @@ class FunctionCallVisitor(ast.NodeVisitor):
 
     def visit_Call(self, node):
         """
-        Identify a function call and collect its name.
+        Identify a function call and collect its name and type.
 
         Args:
             node: AST call node.
@@ -124,37 +126,34 @@ class FunctionCallVisitor(ast.NodeVisitor):
         call_name = get_call_name(node.func)
 
         if call_name:
-            self.calls.append(call_name)
+
+            if isinstance(node.func, ast.Attribute):
+                call_type = "method"
+
+            elif isinstance(node.func, ast.Name):
+                call_type = "unknown"
+
+            else:
+                call_type = "unknown"
+
+            self.calls.append({
+                "name": call_name,
+                "type": call_type
+            })
 
         self.generic_visit(node)
 
     def visit_FunctionDef(self, node):
-        """
-        Skip nested function definitions during AST traversal.
-
-        Args:
-            node: AST function definition node.
-        """
+        """Skip nested function definitions."""
         pass
 
     def visit_AsyncFunctionDef(self, node):
-        """
-        Skip nested asynchronous function definitions during AST traversal.
-
-        Args:
-            node: AST asynchronous function definition node.
-        """
+        """Skip nested asynchronous function definitions."""
         pass
 
     def visit_Lambda(self, node):
-        """
-        Skip lambda expressions during AST traversal.
-
-        Args:
-            node: AST lambda expression node.
-        """
+        """Skip lambda expressions."""
         pass
-
 
 def get_call_name(node):
     """
@@ -181,7 +180,6 @@ def get_call_name(node):
 
     return None
 
-
 def get_function_calls(function):
     """
     Find unique function calls within a function body.
@@ -198,7 +196,57 @@ def get_function_calls(function):
     for statement in function.body:
         visitor.visit(statement)
 
-    return list(dict.fromkeys(visitor.calls))
+    return list(dict.fromkeys(
+        call["name"] for call in visitor.calls
+    ))
+
+
+def get_call_details(function, all_functions):
+    """
+    Identify function calls and classify their types.
+
+    Args:
+        function: AST function definition node.
+        all_functions: List of all discovered function nodes.
+
+    Returns:
+        list: Function calls with their names and types.
+    """
+
+    visitor = FunctionCallVisitor()
+
+    for statement in function.body:
+        visitor.visit(statement)
+
+    function_names = {
+        item.name for item in all_functions
+    }
+
+    call_details = []
+
+    for call in visitor.calls:
+
+        name = call["name"]
+
+        if call["type"] == "method":
+            call_type = "method"
+
+        elif name in function_names:
+            call_type = "internal"
+
+        elif hasattr(builtins, name):
+            call_type = "builtin"
+
+        else:
+            call_type = "external"
+
+        call_details.append({
+            "name": name,
+            "type": call_type
+        })
+
+    return call_details
+
 
 
 def get_parameters(function):

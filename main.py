@@ -12,5 +12,5 @@ if validate_source(source):
     functions = find_functions(source)
 
     for function in functions:
-        info = get_function_info(function)
+        info = get_function_info(function, functions)
         print(info)
