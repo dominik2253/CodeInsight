@@ -1,5 +1,3 @@
-
-
 def generate_report(analysis_result):
     """
     Generate a readable text report from analysis results.
@@ -94,3 +92,13 @@ def generate_report(analysis_result):
         report.append("No cycles detected.")
 
     return "\n".join(report)
+def save_report(report, output_path):
+    """
+    Save the generated report to a text file.
+
+    Args:
+        report: Formatted report text.
+        output_path: Destination path for the report.
+    """
+    with open(output_path, "w", encoding="utf-8") as file:
+        file.write(report)

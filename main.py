@@ -1,31 +1,16 @@
-"""
-from codeinsight.analyzer import analyze_source
 
+from codeinsight.analyzer import analyze_source
+from report import generate_report, save_report
+
+# Analyze source file
 result = analyze_source("example.py")
 
-print("FILE:", result["file"])
-
-print("\nFUNCTIONS:")
-for function in result["functions"]:
-    print(function)
-
-print("\nDEPENDENCY GRAPH:")
-print(result["dependency_graph"])
-
-print("\nDETECTED CYCLES:")
-if result["cycles"]:
-    for cycle in result["cycles"]:
-        print(" -> ".join(cycle))
-else:
-    print("No cycles detected.")
-"""
-from codeinsight.analyzer import analyze_source
-from report import generate_report
-
-result = analyze_source("example.py")
-
+# Generate formatted report
 report = generate_report(result)
 
+# Display report in terminal
 print(report)
 
-report = generate_report(result)
+# Save report to file
+save_report(report, "report.txt")
+    
