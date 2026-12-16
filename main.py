@@ -3,7 +3,8 @@ from codeinsight.analyzer import (
     validate_source,
     find_functions,
     get_function_info,
-    get_dependency_tree
+    get_dependency_tree,
+    get_all_dependencies
 )
 
 
@@ -18,5 +19,21 @@ if validate_source(source):
 
 dependency_tree = get_dependency_tree(functions)
 
-for node in dependency_tree:
-    print(node)
+print("\nFUNCTIONS:")
+
+for function in dependency_tree["functions"]:
+    print(function)
+
+print("\nDEPENDENCIES:")
+
+for dependency in dependency_tree["dependencies"]:
+    print(dependency)
+    all_dependencies = get_all_dependencies(
+    dependency_tree,
+    "calculate_average"
+)
+
+print("\nALL DEPENDENCIES OF calculate_average:")
+
+for dependency in all_dependencies:
+    print(dependency)

@@ -508,28 +508,120 @@ def get_dependencies(function, all_functions):
     return dependencies
 
 
+
+
 def get_dependency_tree(all_functions):
     """
-    Build a dependency tree for all analyzed functions.
+    Build a dependency graph for all analyzed functions.
 
     Args:
         all_functions: List of analyzed AST function nodes.
 
     Returns:
-        list: Dependency information for each function.
+        dict: Function definitions and their dependency relationships.
     """
 
-    dependency_tree = []
+    functions = []
+    dependencies = []
+    existing_dependencies = set()
 
     for function in all_functions:
+
+        # Get information about the current function.
         function_info = get_function_info(function, all_functions)
 
-        node = {
-            "name": function.qualified_name,
-            "type": "function",
-            "dependencies": function_info["call_details"]
-        }
+        # Remove dependency information from the function definition.
+        function_info.pop("dependencies")
+        function_info.pop("calls")
+        function_info.pop("call_details")
 
-        dependency_tree.append(node)
+        functions.append(function_info)
 
-    return dependency_tree
+        # Get all calls made by the current function.
+        call_details = get_call_details(function, all_functions)
+
+        for call in call_details:
+
+            source = function.qualified_name
+            target = call["target"]
+
+            dependency_key = (
+                source,
+                call["name"],
+                call["type"],
+                target
+            )
+
+            # Avoid storing duplicate dependency relationships.
+            if dependency_key in existing_dependencies:
+                continue
+
+            existing_dependencies.add(dependency_key)
+
+            dependencies.append({
+                "source": source,
+                "name": call["name"],
+                "type": call["type"],
+                "target": target
+            })
+
+    return {
+        "functions": functions,
+        "dependencies": dependencies
+    }
+
+
+def get_all_dependencies(dependency_graph, function_name):
+    """
+    Get all direct and indirect dependencies of a function.
+
+    Args:
+        dependency_graph: Dependency graph returned by get_dependency_tree().
+        function_name: Qualified name of the function to analyze.
+
+    Returns:
+        list: All reachable dependencies.
+    """
+
+    dependencies = dependency_graph["dependencies"]
+
+    all_dependencies = []
+    visited_functions = set()
+    visited_dependencies = set()
+
+    def visit_function(current_function):
+        """
+        Recursively visit all dependencies of a function.
+        """
+
+        if current_function in visited_functions:
+            return
+
+        visited_functions.add(current_function)
+
+        for dependency in dependencies:
+
+            if dependency["source"] != current_function:
+                continue
+
+            dependency_key = (
+                dependency["source"],
+                dependency["name"],
+                dependency["type"],
+                dependency["target"]
+            )
+
+            if dependency_key not in visited_dependencies:
+                visited_dependencies.add(dependency_key)
+                all_dependencies.append(dependency.copy())
+
+            if dependency["type"] == "internal":
+                target = dependency["target"]
+
+                if target:
+                    visit_function(target)
+
+    visit_function(function_name)
+
+    return all_dependencies
+
