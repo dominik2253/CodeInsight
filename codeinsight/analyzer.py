@@ -506,3 +506,30 @@ def get_dependencies(function, all_functions):
             dependencies.append(target.qualified_name)
 
     return dependencies
+
+
+def get_dependency_tree(all_functions):
+    """
+    Build a dependency tree for all analyzed functions.
+
+    Args:
+        all_functions: List of analyzed AST function nodes.
+
+    Returns:
+        list: Dependency information for each function.
+    """
+
+    dependency_tree = []
+
+    for function in all_functions:
+        function_info = get_function_info(function, all_functions)
+
+        node = {
+            "name": function.qualified_name,
+            "type": "function",
+            "dependencies": function_info["call_details"]
+        }
+
+        dependency_tree.append(node)
+
+    return dependency_tree
