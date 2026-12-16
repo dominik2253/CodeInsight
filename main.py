@@ -1,3 +1,4 @@
+"""
 from codeinsight.analyzer import analyze_source
 
 result = analyze_source("example.py")
@@ -17,3 +18,14 @@ if result["cycles"]:
         print(" -> ".join(cycle))
 else:
     print("No cycles detected.")
+"""
+from codeinsight.analyzer import analyze_source
+from report import generate_report
+
+result = analyze_source("example.py")
+
+report = generate_report(result)
+
+print(report)
+
+report = generate_report(result)

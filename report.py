@@ -1,0 +1,96 @@
+
+
+def generate_report(analysis_result):
+    """
+    Generate a readable text report from analysis results.
+
+    Args:
+        analysis_result: Results returned by analyze_source().
+
+    Returns:
+        str: Formatted analysis report.
+    """
+
+    # Extract general information.
+    file_name = analysis_result["file"]
+    functions = analysis_result["functions"]
+    dependency_graph = analysis_result["dependency_graph"]
+    cycles = analysis_result["cycles"]
+
+    # Count analyzed elements.
+    function_count = len(functions)
+    dependency_count = len(dependency_graph["dependencies"])
+    cycle_count = len(cycles)
+
+    # Build report header.
+    report = []
+
+    report.append("=" * 50)
+    report.append("CODEINSIGHT ANALYSIS REPORT")
+    report.append("=" * 50)
+
+    report.append(f"File: {file_name}")
+    report.append(f"Functions found: {function_count}")
+    report.append(f"Dependencies found: {dependency_count}")
+    report.append(f"Cycles detected: {cycle_count}")
+
+    # Add function overview.
+    report.append("")
+    report.append("=" * 50)
+    report.append("FUNCTION OVERVIEW")
+    report.append("=" * 50)
+
+    for function in functions:
+        report.append("")
+        report.append(f"Name: {function['qualified_name']}")
+        report.append(f"Type: {function['type']}")
+        report.append(f"Line: {function['line']}")
+        report.append(f"Scope: {function['scope']}")
+
+        parameters = function["parameters"]
+
+        if parameters:
+            parameter_names = [
+                parameter["name"]
+                for parameter in parameters
+            ]
+            report.append(f"Parameters: {', '.join(parameter_names)}")
+        else:
+            report.append("Parameters: None")
+
+        calls = function["calls"]
+
+        if calls:
+            report.append(f"Calls: {', '.join(calls)}")
+        else:
+            report.append("Calls: None")
+
+
+    # Add dependency analysis.
+    report.append("")
+    report.append("=" * 50)
+    report.append("DEPENDENCY ANALYSIS")
+    report.append("=" * 50)
+
+    for dependency in dependency_graph["dependencies"]:
+        source = dependency["source"]
+        name = dependency["name"]
+        dependency_type = dependency["type"]
+
+        report.append(
+            f"{source} -> {name} ({dependency_type})"
+        )
+
+    # Add cycle analysis.
+    report.append("")
+    report.append("=" * 50)
+    report.append("DETECTED CYCLES")
+    report.append("=" * 50)
+
+    if cycles:
+        for cycle in cycles:
+            report.append(" -> ".join(cycle))
+    else:
+        report.append("No cycles detected.")
+
+    return "\n".join(report)
