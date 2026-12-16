@@ -212,24 +212,14 @@ def get_function_info(function, all_functions):
 class FunctionCallVisitor(ast.NodeVisitor):
     """
     AST visitor that identifies function calls within a function body.
-
-    Collects called function names and their types while excluding
-    calls inside nested functions, asynchronous functions,
-    and lambda expressions.
     """
 
     def __init__(self):
-        """
-        Initialize the visitor and its function call collection.
-        """
         self.calls = []
 
     def visit_Call(self, node):
         """
-        Identify a function call and collect its name and type.
-
-        Args:
-            node: AST call node.
+        Identify a function call and collect its name and invocation style.
         """
 
         call_name = get_call_name(node.func)
@@ -237,20 +227,60 @@ class FunctionCallVisitor(ast.NodeVisitor):
         if call_name:
 
             if isinstance(node.func, ast.Attribute):
-                call_type = "method"
+                call_kind = "method"
 
             elif isinstance(node.func, ast.Name):
-                call_type = "unknown"
+                call_kind = "function"
 
             else:
-                call_type = "unknown"
+                call_kind = "unknown"
 
             self.calls.append({
                 "name": call_name,
-                "type": call_type
+                "call_kind": call_kind
             })
 
         self.generic_visit(node)
+
+    def visit_FunctionDef(self, node):
+        """Skip nested function definitions."""
+        pass
+
+    def visit_AsyncFunctionDef(self, node):
+        """Skip nested asynchronous function definitions."""
+        pass
+
+    def visit_Lambda(self, node):
+        """Skip lambda expressions."""
+        pass
+
+
+    
+def visit_Call(self, node):
+    """
+    Identify a function call and collect its name and invocation style.
+    """
+
+    call_name = get_call_name(node.func)
+
+    if call_name:
+
+        if isinstance(node.func, ast.Attribute):
+            call_kind = "method"
+
+        elif isinstance(node.func, ast.Name):
+            call_kind = "function"
+
+        else:
+            call_kind = "unknown"
+
+        self.calls.append({
+            "name": call_name,
+            "call_kind": call_kind
+        })
+
+    self.generic_visit(node)
+
 
     def visit_FunctionDef(self, node):
         """Skip nested function definitions."""
@@ -311,16 +341,12 @@ def get_function_calls(function):
 
 
 
+
 def get_call_details(function, all_functions):
     """
     Identify function calls and resolve their definitions.
 
-    Args:
-        function: AST function definition node.
-        all_functions: List of all discovered function nodes.
-
-    Returns:
-        list: Function calls with their types and resolved targets.
+    Separates the invocation style from the dependency origin.
     """
 
     visitor = FunctionCallVisitor()
@@ -340,25 +366,28 @@ def get_call_details(function, all_functions):
             all_functions
         )
 
-        if call["type"] == "method":
-            call_type = "method"
+        # Determine the dependency origin.
+        if target:
+            dependency_type = "internal"
 
-        elif target:
-            call_type = "internal"
-
-        elif hasattr(builtins, name):
-            call_type = "builtin"
+        elif (
+            call["call_kind"] == "function"
+            and hasattr(builtins, name)
+        ):
+            dependency_type = "builtin"
 
         else:
-            call_type = "external"
+            dependency_type = "unknown"
 
         call_details.append({
             "name": name,
-            "type": call_type,
+            "call_kind": call["call_kind"],
+            "type": dependency_type,
             "target": target.qualified_name if target else None
         })
 
     return call_details
+
 
 
 

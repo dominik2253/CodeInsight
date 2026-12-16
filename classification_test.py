@@ -30,3 +30,20 @@ class Calculator:
 
     async def async_method(self):
         return self.add(1, 2)
+    
+def helper():
+    return 10
+
+
+def process():
+    value = helper()
+    return len([value])
+
+
+class Calculator:
+
+    def add(self):
+        return 10
+
+    def calculate(self):
+        return self.add()
