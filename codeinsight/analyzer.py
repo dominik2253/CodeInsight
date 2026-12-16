@@ -625,3 +625,126 @@ def get_all_dependencies(dependency_graph, function_name):
 
     return all_dependencies
 
+
+def find_cycles(dependency_graph):
+    """
+    Find cycles in the dependency graph.
+
+    Args:
+        dependency_graph: Dependency graph returned by get_dependency_tree().
+
+    Returns:
+        list: Detected dependency cycles.
+    """
+
+    adjacency = {}
+
+    # Create adjacency list using internal dependencies only.
+    for dependency in dependency_graph["dependencies"]:
+
+        if dependency["type"] != "internal":
+            continue
+
+        source = dependency["source"]
+        target = dependency["target"]
+
+        if target is None:
+            continue
+
+        adjacency.setdefault(source, [])
+
+        if target not in adjacency[source]:
+            adjacency[source].append(target)
+
+    # Include functions without dependencies.
+    for function in dependency_graph["functions"]:
+        name = function["qualified_name"]
+        adjacency.setdefault(name, [])
+
+    visited = set()
+    active_stack = []
+    active_set = set()
+
+    cycles = []
+    found_cycles = set()
+
+    def visit(function_name):
+
+        visited.add(function_name)
+        active_stack.append(function_name)
+        active_set.add(function_name)
+
+        for dependency in adjacency[function_name]:
+
+            if dependency not in visited:
+                visit(dependency)
+
+            elif dependency in active_set:
+
+                cycle_start = active_stack.index(dependency)
+                cycle = active_stack[cycle_start:] + [dependency]
+
+                # Normalize the cycle to avoid duplicate results.
+                cycle_nodes = cycle[:-1]
+
+                rotations = [
+                    tuple(cycle_nodes[index:] + cycle_nodes[:index])
+                    for index in range(len(cycle_nodes))
+                ]
+
+                normalized_cycle = min(rotations)
+
+                if normalized_cycle not in found_cycles:
+                    found_cycles.add(normalized_cycle)
+                    cycles.append(cycle)
+
+        active_stack.pop()
+        active_set.remove(function_name)
+
+    for function_name in adjacency:
+
+        if function_name not in visited:
+            visit(function_name)
+
+    return cycles
+
+def analyze_source(file_path):
+    """
+    Analyze a Python source file and collect all analysis results.
+
+    Args:
+        file_path: Path to the Python source file.
+
+    Returns:
+        dict: Complete analysis results, including function information,
+              dependency graph and detected cycles.
+    """
+
+    # Load source code from the file.
+    source = load_source(file_path)
+
+    # Check whether the source code has valid Python syntax.
+    validate_source(source)
+
+    # Find all functions and methods in the source code.
+    functions = find_functions(source)
+
+    # Collect detailed information about every function.
+    function_info = [
+        get_function_info(function, functions)
+        for function in functions
+    ]
+
+    # Build a graph describing function dependencies.
+    dependency_graph = get_dependency_tree(functions)
+
+    # Detect circular dependencies.
+    cycles = find_cycles(dependency_graph)
+
+    # Return all collected analysis results.
+    return {
+        "file": str(file_path),
+        "functions": function_info,
+        "dependency_graph": dependency_graph,
+        "cycles": cycles,
+    }
