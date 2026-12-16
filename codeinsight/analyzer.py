@@ -51,23 +51,35 @@ def validate_source(source):
 
 
 
+
 def find_functions(source):
     """
-    Find all function definitions in Python source code
-    and collect their structural context from the AST.
-
-    Args:
-        source: Python source code as string.
-
-    Returns:
-        list: Found function definitions with context metadata.
+    Find all function definitions and collect their structural context.
     """
 
     tree = ast.parse(source)
-
     functions = []
 
-    def visit_node(node, parent=None, scope="module", prefix=""):
+    def get_decorator_name(decorator):
+        if isinstance(decorator, ast.Call):
+            decorator = decorator.func
+
+        if isinstance(decorator, ast.Name):
+            return decorator.id
+
+        if isinstance(decorator, ast.Attribute):
+            return decorator.attr
+
+        return None
+
+    def visit_node(
+        node,
+        parent=None,
+        scope="module",
+        prefix="",
+        class_owner=None,
+        function_depth=0
+    ):
 
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
 
@@ -76,18 +88,50 @@ def find_functions(source):
                 if prefix else node.name
             )
 
+            # Determine the function classification.
+            if class_owner and scope == "class":
+
+                decorators = [
+                    get_decorator_name(decorator)
+                    for decorator in node.decorator_list
+                ]
+
+                if "staticmethod" in decorators:
+                    kind = "staticmethod"
+
+                elif "classmethod" in decorators:
+                    kind = "classmethod"
+
+                else:
+                    kind = "method"
+
+            elif function_depth > 0:
+                kind = "nested"
+
+            else:
+                kind = "regular"
+
+            # Store structural metadata.
             node.parent = parent
             node.scope = scope
             node.qualified_name = qualified_name
+            node.kind = kind
+            node.is_async = isinstance(
+                node, ast.AsyncFunctionDef
+            )
+            node.class_owner = class_owner
 
             functions.append(node)
 
+            # Analyze functions nested inside this function.
             for statement in node.body:
                 visit_node(
                     statement,
-                    parent=node.name,
+                    parent=qualified_name,
                     scope="function",
-                    prefix=qualified_name
+                    prefix=qualified_name,
+                    class_owner=class_owner,
+                    function_depth=function_depth + 1
                 )
 
         elif isinstance(node, ast.ClassDef):
@@ -100,19 +144,29 @@ def find_functions(source):
             for statement in node.body:
                 visit_node(
                     statement,
-                    parent=node.name,
+                    parent=qualified_name,
                     scope="class",
-                    prefix=qualified_name
+                    prefix=qualified_name,
+                    class_owner=qualified_name,
+                    function_depth=function_depth
                 )
 
         else:
 
             for child in ast.iter_child_nodes(node):
-                visit_node(child, parent, scope, prefix)
+                visit_node(
+                    child,
+                    parent=parent,
+                    scope=scope,
+                    prefix=prefix,
+                    class_owner=class_owner,
+                    function_depth=function_depth
+                )
 
     visit_node(tree)
 
     return functions
+
 
 
 
@@ -130,7 +184,10 @@ def get_function_info(function, all_functions):
 
     return {
         "name": function.name,
-        "type": "async" if isinstance(function, ast.AsyncFunctionDef) else "regular",
+        "type": "async" if function.is_async else "regular",
+        "kind": function.kind,
+        "is_async": function.is_async,
+        "class_owner": function.class_owner,
         "line": function.lineno,
 
         # Structural context
