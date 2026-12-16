@@ -1,11 +1,16 @@
-def calculate(data):
-    cleaned = clean_data(data)
-    return calculate_average(cleaned)
+
+class Calculator:
+
+    def calculate(self, data):
+        return self.process(data)
+
+    def process(self, data):
+        return sum(data)
 
 
-def clean_data(data):
-    return data.strip()
+def outer_function():
 
+    def inner_function():
+        return 10
 
-def calculate_average(data):
-    return sum(data) / len(data)
+    return inner_function()

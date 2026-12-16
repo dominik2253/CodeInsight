@@ -50,31 +50,75 @@ def validate_source(source):
     return True
 
 
+
 def find_functions(source):
     """
-    Find all function definitions in Python source code.
+    Find all function definitions in Python source code
+    and collect their structural context from the AST.
 
     Args:
         source: Python source code as string.
 
     Returns:
-        list: Found function definitions.
+        list: Found function definitions with context metadata.
     """
 
     tree = ast.parse(source)
 
     functions = []
 
-    for node in ast.walk(tree):
+    def visit_node(node, parent=None, scope="module", prefix=""):
+
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+
+            qualified_name = (
+                f"{prefix}.{node.name}"
+                if prefix else node.name
+            )
+
+            node.parent = parent
+            node.scope = scope
+            node.qualified_name = qualified_name
+
             functions.append(node)
+
+            for statement in node.body:
+                visit_node(
+                    statement,
+                    parent=node.name,
+                    scope="function",
+                    prefix=qualified_name
+                )
+
+        elif isinstance(node, ast.ClassDef):
+
+            qualified_name = (
+                f"{prefix}.{node.name}"
+                if prefix else node.name
+            )
+
+            for statement in node.body:
+                visit_node(
+                    statement,
+                    parent=node.name,
+                    scope="class",
+                    prefix=qualified_name
+                )
+
+        else:
+
+            for child in ast.iter_child_nodes(node):
+                visit_node(child, parent, scope, prefix)
+
+    visit_node(tree)
 
     return functions
 
 
-def get_function_info(function, all_functions): 
+
+def get_function_info(function, all_functions):
     """
-    Extract basic information from a function node.
+    Extract information and structural context from a function node.
 
     Args:
         function: AST function node.
@@ -88,6 +132,13 @@ def get_function_info(function, all_functions):
         "name": function.name,
         "type": "async" if isinstance(function, ast.AsyncFunctionDef) else "regular",
         "line": function.lineno,
+
+        # Structural context
+        "parent": function.parent,
+        "scope": function.scope,
+        "qualified_name": function.qualified_name,
+
+        # Function details
         "parameters": get_parameters(function),
         "return_annotation": ast.unparse(function.returns)
         if function.returns else None,
@@ -97,6 +148,7 @@ def get_function_info(function, all_functions):
         "calls": get_function_calls(function),
         "call_details": get_call_details(function, all_functions)
     }
+
 
 
 
