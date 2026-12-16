@@ -1,16 +1,25 @@
 
-class Calculator:
-
-    def calculate(self, data):
-        return self.process(data)
-
-    def process(self, data):
-        return sum(data)
+def process():
+    return "global"
 
 
-def outer_function():
+class DataProcessor:
 
-    def inner_function():
-        return 10
+    def process(self):
+        return "class"
 
-    return inner_function()
+    def calculate(self):
+        return self.process()
+
+
+def calculate_data(data):
+
+    def clean_data(data):
+        return [x for x in data if x > 0]
+
+    def calculate_average(data):
+        return sum(data) / len(data)
+
+    cleaned = clean_data(data)
+
+    return calculate_average(cleaned)

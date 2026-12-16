@@ -253,16 +253,17 @@ def get_function_calls(function):
     ))
 
 
+
 def get_call_details(function, all_functions):
     """
-    Identify function calls and classify their types.
+    Identify function calls and resolve their definitions.
 
     Args:
         function: AST function definition node.
         all_functions: List of all discovered function nodes.
 
     Returns:
-        list: Function calls with their names and types.
+        list: Function calls with their types and resolved targets.
     """
 
     visitor = FunctionCallVisitor()
@@ -270,20 +271,22 @@ def get_call_details(function, all_functions):
     for statement in function.body:
         visitor.visit(statement)
 
-    function_names = {
-        item.name for item in all_functions
-    }
-
     call_details = []
 
     for call in visitor.calls:
 
         name = call["name"]
 
+        target = resolve_function_call(
+            function,
+            name,
+            all_functions
+        )
+
         if call["type"] == "method":
             call_type = "method"
 
-        elif name in function_names:
+        elif target:
             call_type = "internal"
 
         elif hasattr(builtins, name):
@@ -294,11 +297,64 @@ def get_call_details(function, all_functions):
 
         call_details.append({
             "name": name,
-            "type": call_type
+            "type": call_type,
+            "target": target.qualified_name if target else None
         })
 
     return call_details
 
+
+
+def resolve_function_call(function, call_name, all_functions):
+    """
+    Resolve a function call to its corresponding function definition.
+
+    Args:
+        function: AST function node containing the call.
+        call_name: Name of the called function or method.
+        all_functions: List of all discovered function nodes.
+
+    Returns:
+        AST function node or None: Matching function definition.
+    """
+
+    # Handle attribute-based calls such as self.process()
+    if "." in call_name:
+
+        parts = call_name.split(".")
+        method_name = parts[-1]
+
+        if parts[0] in ("self", "cls"):
+            prefix = function.qualified_name.rsplit(".", 1)[0]
+
+            target_name = f"{prefix}.{method_name}"
+
+        else:
+            target_name = call_name
+
+        for item in all_functions:
+            if item.qualified_name == target_name:
+                return item
+
+        return None
+
+    # Resolve ordinary function calls through lexical scopes
+    prefixes = function.qualified_name.split(".")
+
+    for index in range(len(prefixes), -1, -1):
+
+        prefix = ".".join(prefixes[:index])
+
+        target_name = (
+            f"{prefix}.{call_name}"
+            if prefix else call_name
+        )
+
+        for item in all_functions:
+            if item.qualified_name == target_name:
+                return item
+
+    return None
 
 
 def get_parameters(function):
@@ -417,6 +473,7 @@ def get_return_values(function):
 
     return visitor.return_values
 
+
 def get_dependencies(function, all_functions):
     """
     Identify dependencies on other functions
@@ -424,22 +481,28 @@ def get_dependencies(function, all_functions):
 
     Args:
         function: AST function node.
-        all_functions: List of all discovered functions.
+        all_functions: List of all discovered function nodes.
 
     Returns:
-        list: Names of functions called within this function
-              that are also defined in the source file.
+        list: Qualified names of resolved function dependencies.
     """
 
-    function_names = {
-        item.name for item in all_functions
-    }
+    visitor = FunctionCallVisitor()
 
-    calls = get_function_calls(function)
+    for statement in function.body:
+        visitor.visit(statement)
 
-    dependencies = [
-        call for call in calls
-        if call in function_names
-    ]
+    dependencies = []
+
+    for call in visitor.calls:
+
+        target = resolve_function_call(
+            function,
+            call["name"],
+            all_functions
+        )
+
+        if target and target.qualified_name not in dependencies:
+            dependencies.append(target.qualified_name)
 
     return dependencies
