@@ -522,3 +522,105 @@ class Example:
     assert details[0]["name"] == "second"
     assert details[0]["type"] == "internal"
     assert details[0]["target"] == "Example.process.second"
+
+
+def test_function_calls_inside_lambda():
+    source = """
+def process():
+    callback = lambda: calculate()
+"""
+
+    functions = find_functions(source)
+    process = functions[0]
+
+    calls = get_function_calls(process)
+
+    assert calls == ["calculate"]
+
+
+def test_nested_function_calls_preserve_source_order():
+    source = """
+def process():
+    result = calculate(
+        prepare_data(),
+        validate_data()
+    )
+"""
+
+    functions = find_functions(source)
+    process = functions[0]
+
+    calls = get_function_calls(process)
+
+    assert calls == [
+        "calculate",
+        "prepare_data",
+        "validate_data"
+    ]
+
+def test_function_calls_inside_control_structures():
+    source = """
+def process(items):
+    if is_valid(items):
+        handle()
+
+    for item in get_items(items):
+        process_item(item)
+
+    while should_continue():
+        wait()
+
+    try:
+        save()
+    except Exception:
+        recover()
+    finally:
+        cleanup()
+"""
+
+    functions = find_functions(source)
+    process = functions[0]
+
+    calls = get_function_calls(process)
+
+    assert calls == [
+        "is_valid",
+        "handle",
+        "get_items",
+        "process_item",
+        "should_continue",
+        "wait",
+        "save",
+        "recover",
+        "cleanup"
+    ]
+
+def test_analyze_source_includes_return_values(tmp_path):
+    file_path = tmp_path / "returns.py"
+
+    file_path.write_text(
+        """
+def calculate():
+    return 42
+
+def get_name():
+    return "CodeInsight"
+
+def do_nothing():
+    pass
+""",
+        encoding="utf-8"
+    )
+
+    result = analyze_source(file_path)
+
+    functions = {
+        function["qualified_name"]: function
+        for function in result["functions"]
+    }
+
+    assert functions["calculate"]["return_values"] == ["42"]
+
+    assert functions["get_name"]["return_values"] == ["'CodeInsight'"]
+    
+    assert functions["do_nothing"]["return_values"] == []

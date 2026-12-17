@@ -251,8 +251,14 @@ class FunctionCallVisitor(ast.NodeVisitor):
         pass
 
     def visit_Lambda(self, node):
-        """Skip lambda expressions."""
-        pass
+        """
+        Analyze calls inside lambda expressions.
+
+        Lambda expressions are part of the current function's
+        execution structure and their calls should be recorded.
+        """
+
+        self.generic_visit(node)
 
 def get_call_name(node):
     """
@@ -805,10 +811,15 @@ def analyze_source(file_path):
     functions = find_functions(source)
 
     # Collect detailed information about every function.
-    function_info = [
-        get_function_info(function, functions)
-        for function in functions
-    ]
+    function_info = []
+
+    for function in functions:
+
+        info = get_function_info(function, functions)
+
+        info["return_values"] = get_return_values(function)
+
+        function_info.append(info)
 
     # Build a graph describing function dependencies.
     dependency_graph = get_dependency_tree(functions)

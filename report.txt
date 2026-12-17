@@ -3,8 +3,8 @@ CODEINSIGHT ANALYSIS REPORT
 ==================================================
 File: example.py
 Functions found: 3
-Dependencies found: 0
-Cycles detected: 0
+Dependencies found: 3
+Cycles detected: 1
 
 ==================================================
 FUNCTION OVERVIEW
@@ -15,27 +15,33 @@ Type: regular
 Line: 1
 Scope: module
 Parameters: None
-Calls: None
+Returns: None
+Calls: second
 
 Name: second
 Type: regular
 Line: 4
 Scope: module
 Parameters: None
-Calls: None
+Returns: None
+Calls: third
 
 Name: third
 Type: regular
 Line: 7
 Scope: module
 Parameters: None
-Calls: None
+Returns: None
+Calls: first
 
 ==================================================
 DEPENDENCY ANALYSIS
 ==================================================
+first -> second (internal)
+second -> third (internal)
+third -> first (internal)
 
 ==================================================
 DETECTED CYCLES
 ==================================================
-No cycles detected.
+first -> second -> third -> first

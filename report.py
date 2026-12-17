@@ -56,6 +56,17 @@ def generate_report(analysis_result):
         else:
             report.append("Parameters: None")
 
+        # Return values
+        return_values = function["return_values"]
+
+        if return_values:
+            report.append(
+                f"Returns: {', '.join(return_values)}"
+            )
+        else:
+            report.append("Returns: None")
+        
+        # Function calls
         calls = function["calls"]
 
         if calls:
