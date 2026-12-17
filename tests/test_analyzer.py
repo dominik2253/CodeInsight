@@ -465,3 +465,60 @@ def test_analyze_file_with_only_comments(tmp_path):
     assert result["dependency_graph"]["functions"] == []
     assert result["dependency_graph"]["dependencies"] == []
     assert result["cycles"] == []
+
+
+def test_bare_method_call_resolves_global_function():
+    source = """
+def second():
+    pass
+
+class Example:
+    def first(self):
+        second()
+
+    def second(self):
+        pass
+"""
+
+    functions = find_functions(source)
+
+    first = next(
+        function for function in functions
+        if function.qualified_name == "Example.first"
+    )
+
+    details = get_call_details(first, functions)
+
+    assert len(details) == 1
+    assert details[0]["name"] == "second"
+    assert details[0]["type"] == "internal"
+    assert details[0]["target"] == "second"
+
+
+def test_nested_function_resolution_inside_method():
+    source = """
+class Example:
+    def process(self):
+
+        def first():
+            second()
+
+        def second():
+            pass
+
+        first()
+"""
+
+    functions = find_functions(source)
+
+    first = next(
+        function for function in functions
+        if function.qualified_name == "Example.process.first"
+    )
+
+    details = get_call_details(first, functions)
+
+    assert len(details) == 1
+    assert details[0]["name"] == "second"
+    assert details[0]["type"] == "internal"
+    assert details[0]["target"] == "Example.process.second"

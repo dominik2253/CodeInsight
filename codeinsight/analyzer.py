@@ -351,56 +351,85 @@ def get_call_details(function, all_functions):
 
 
 
+
 def resolve_function_call(function, call_name, all_functions):
     """
     Resolve a function call to its corresponding function definition.
 
-    Args:
-        function: AST function node containing the call.
-        call_name: Name of the called function or method.
-        all_functions: List of all discovered function nodes.
+    Supports:
+        - Module-level function calls.
+        - Recursive function calls.
+        - Nested function calls.
+        - Calls between functions in the same lexical scope.
+        - Explicit self and cls method calls.
+        - Explicit class-qualified calls.
 
-    Returns:
-        AST function node or None: Matching function definition.
+    Does not assume that bare function calls inside classes
+    automatically refer to class methods.
     """
 
-    # Handle attribute-based calls such as self.process()
-    if "." in call_name:
+    function_map = {
+        item.qualified_name: item
+        for item in all_functions
+    }
 
-        parts = call_name.split(".")
-        method_name = parts[-1]
+    # Handle explicit self.method() and cls.method() calls.
+    parts = call_name.split(".")
 
-        if parts[0] in ("self", "cls"):
-            prefix = function.qualified_name.rsplit(".", 1)[0]
-
-            target_name = f"{prefix}.{method_name}"
-
-        else:
-            target_name = call_name
-
-        for item in all_functions:
-            if item.qualified_name == target_name:
-                return item
-
-        return None
-
-    # Resolve ordinary function calls through lexical scopes
-    prefixes = function.qualified_name.split(".")
-
-    for index in range(len(prefixes), -1, -1):
-
-        prefix = ".".join(prefixes[:index])
+    if (
+        len(parts) == 2
+        and parts[0] in ("self", "cls")
+        and function.class_owner
+    ):
 
         target_name = (
-            f"{prefix}.{call_name}"
-            if prefix else call_name
+            f"{function.class_owner}.{parts[1]}"
         )
 
-        for item in all_functions:
-            if item.qualified_name == target_name:
-                return item
+        return function_map.get(target_name)
+
+    # Handle explicitly qualified calls such as Example.method().
+    if "." in call_name:
+        return function_map.get(call_name)
+
+    # Build the lexical scope chain.
+    scopes = []
+
+    # The current function scope contains its nested definitions.
+    if function.scope == "function":
+        scopes.append(function.qualified_name)
+
+    # Search enclosing function scopes.
+    parent = function.parent
+
+    while parent:
+
+        parent_function = function_map.get(parent)
+
+        # Class scopes are not enclosing lexical function scopes.
+        if parent_function is None:
+            break
+
+        scopes.append(parent_function.qualified_name)
+        parent = parent_function.parent
+
+    # Finally, search the module-level namespace.
+    scopes.append("")
+
+    for scope in scopes:
+
+        target_name = (
+            f"{scope}.{call_name}"
+            if scope else call_name
+        )
+
+        target = function_map.get(target_name)
+
+        if target:
+            return target
 
     return None
+
 
 
 def get_parameters(function):
