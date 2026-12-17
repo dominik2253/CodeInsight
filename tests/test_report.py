@@ -1,4 +1,4 @@
-from report import generate_report
+from report import (generate_report, save_report)
 
 
 def test_generate_report_header():
@@ -109,3 +109,16 @@ def test_generate_report_without_cycles():
     report = generate_report(analysis_result)
 
     assert "No cycles detected." in report
+
+def test_save_report(tmp_path):
+    report = "CODEINSIGHT ANALYSIS REPORT\nFunctions found: 2"
+
+    output_path = tmp_path / "report.txt"
+
+    save_report(report, output_path)
+
+    assert output_path.exists()
+
+    saved_report = output_path.read_text(encoding="utf-8")
+
+    assert saved_report == report

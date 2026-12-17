@@ -52,15 +52,32 @@ def validate_source(source):
 
 
 
+
 def find_functions(source):
     """
     Find all function definitions and collect their structural context.
+
+    Supports:
+        - Regular functions.
+        - Class methods.
+        - Static methods.
+        - Class methods.
+        - Nested functions.
+        - Asynchronous functions.
+
+    Args:
+        source: Python source code as string.
+
+    Returns:
+        list: AST function nodes with structural metadata.
     """
 
     tree = ast.parse(source)
     functions = []
 
     def get_decorator_name(decorator):
+        """Extract the name of a decorator."""
+
         if isinstance(decorator, ast.Call):
             decorator = decorator.func
 
@@ -71,6 +88,29 @@ def find_functions(source):
             return decorator.attr
 
         return None
+
+    def classify_function(node, scope, class_owner, function_depth):
+        """Determine the structural type of a function."""
+
+        if class_owner and scope == "class":
+
+            decorators = [
+                get_decorator_name(decorator)
+                for decorator in node.decorator_list
+            ]
+
+            if "staticmethod" in decorators:
+                return "staticmethod"
+
+            if "classmethod" in decorators:
+                return "classmethod"
+
+            return "method"
+
+        if function_depth > 0:
+            return "nested"
+
+        return "regular"
 
     def visit_node(
         node,
@@ -88,28 +128,12 @@ def find_functions(source):
                 if prefix else node.name
             )
 
-            # Determine the function classification.
-            if class_owner and scope == "class":
-
-                decorators = [
-                    get_decorator_name(decorator)
-                    for decorator in node.decorator_list
-                ]
-
-                if "staticmethod" in decorators:
-                    kind = "staticmethod"
-
-                elif "classmethod" in decorators:
-                    kind = "classmethod"
-
-                else:
-                    kind = "method"
-
-            elif function_depth > 0:
-                kind = "nested"
-
-            else:
-                kind = "regular"
+            kind = classify_function(
+                node,
+                scope,
+                class_owner,
+                function_depth
+            )
 
             # Store structural metadata.
             node.parent = parent
@@ -123,7 +147,7 @@ def find_functions(source):
 
             functions.append(node)
 
-            # Analyze functions nested inside this function.
+            # Visit nested definitions.
             for statement in node.body:
                 visit_node(
                     statement,
@@ -141,6 +165,7 @@ def find_functions(source):
                 if prefix else node.name
             )
 
+            # Visit class members.
             for statement in node.body:
                 visit_node(
                     statement,
@@ -153,6 +178,7 @@ def find_functions(source):
 
         else:
 
+            # Continue traversing other AST nodes.
             for child in ast.iter_child_nodes(node):
                 visit_node(
                     child,
@@ -166,6 +192,157 @@ def find_functions(source):
     visit_node(tree)
 
     return functions
+
+def get_structure_tree(source, file_name="module"):
+    """
+    Build a structural hierarchy of classes and functions.
+
+    Args:
+        source: Python source code as string.
+        file_name: Name of the analyzed source file.
+
+    Returns:
+        dict: Hierarchical structure of the source file.
+    """
+
+    tree = ast.parse(source)
+
+    root = {
+        "name": file_name,
+        "type": "module",
+        "children": []
+    }
+
+    def get_decorator_name(decorator):
+        """Extract the name of a decorator."""
+
+        if isinstance(decorator, ast.Call):
+            decorator = decorator.func
+
+        if isinstance(decorator, ast.Name):
+            return decorator.id
+
+        if isinstance(decorator, ast.Attribute):
+            return decorator.attr
+
+        return None
+
+    def classify_function(node, scope, class_owner, function_depth):
+
+        if class_owner and scope == "class":
+
+            decorators = [
+                get_decorator_name(decorator)
+                for decorator in node.decorator_list
+            ]
+
+            if "staticmethod" in decorators:
+                return "staticmethod"
+
+            if "classmethod" in decorators:
+                return "classmethod"
+
+            return "method"
+
+        if function_depth > 0:
+            return "nested"
+
+        return "function"
+
+    def visit_node(
+        node,
+        children,
+        parent=None,
+        scope="module",
+        prefix="",
+        class_owner=None,
+        function_depth=0
+    ):
+
+        if isinstance(node, ast.ClassDef):
+
+            qualified_name = (
+                f"{prefix}.{node.name}"
+                if prefix else node.name
+            )
+
+            class_node = {
+                "name": node.name,
+                "type": "class",
+                "qualified_name": qualified_name,
+                "parent": parent,
+                "line": node.lineno,
+                "children": []
+            }
+
+            children.append(class_node)
+
+            for statement in node.body:
+                visit_node(
+                    statement,
+                    class_node["children"],
+                    parent=qualified_name,
+                    scope="class",
+                    prefix=qualified_name,
+                    class_owner=qualified_name,
+                    function_depth=function_depth
+                )
+
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+
+            qualified_name = (
+                f"{prefix}.{node.name}"
+                if prefix else node.name
+            )
+
+            function_node = {
+                "name": node.name,
+                "type": classify_function(
+                    node,
+                    scope,
+                    class_owner,
+                    function_depth
+                ),
+                "qualified_name": qualified_name,
+                "parent": parent,
+                "line": node.lineno,
+                "is_async": isinstance(
+                    node, ast.AsyncFunctionDef
+                ),
+                "children": []
+            }
+
+            children.append(function_node)
+
+            for statement in node.body:
+                visit_node(
+                    statement,
+                    function_node["children"],
+                    parent=qualified_name,
+                    scope="function",
+                    prefix=qualified_name,
+                    class_owner=class_owner,
+                    function_depth=function_depth + 1
+                )
+
+        else:
+
+            for child in ast.iter_child_nodes(node):
+                visit_node(
+                    child,
+                    children,
+                    parent=parent,
+                    scope=scope,
+                    prefix=prefix,
+                    class_owner=class_owner,
+                    function_depth=function_depth
+                )
+
+    for statement in tree.body:
+        visit_node(statement, root["children"])
+
+    return root
+
 
 
 
