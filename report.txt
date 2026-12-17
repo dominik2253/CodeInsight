@@ -2,54 +2,91 @@
 CODEINSIGHT ANALYSIS REPORT
 ==================================================
 File: example.py
-Functions found: 3
-Dependencies found: 3
-Cycles detected: 1
+Functions found: 7
+Dependencies found: 2
+Cycles detected: 0
 
 ==================================================
 FUNCTION OVERVIEW
 ==================================================
 
-Name: first
+Name: Animal.__init__
 Type: regular
-Line: 1
-Scope: module
-Parameters: None
+Line: 3
+Scope: class
+Parameters: self, name
 Returns: None
-Calls: second
+Calls: None
 
-Name: second
+Name: Animal.speak
 Type: regular
-Line: 4
-Scope: module
-Parameters: None
-Returns: None
-Calls: third
+Line: 6
+Scope: class
+Parameters: self
+Returns: prepare_sound()
+Calls: prepare_sound
 
-Name: third
+Name: Animal.speak.prepare_sound
 Type: regular
 Line: 7
+Scope: function
+Parameters: None
+Returns: 'sound'
+Calls: None
+
+Name: Dog.identify
+Type: regular
+Line: 16
+Scope: class
+Parameters: None
+Returns: 'Dog'
+Calls: None
+
+Name: Dog.create
+Type: regular
+Line: 20
+Scope: class
+Parameters: cls
+Returns: cls('Buddy')
+Calls: cls
+
+Name: calculate
+Type: regular
+Line: 24
+Scope: module
+Parameters: first, second
+Returns: first + second
+Calls: None
+
+Name: fetch_data
+Type: async
+Line: 28
 Scope: module
 Parameters: None
 Returns: None
-Calls: first
+Calls: None
 
 ==================================================
 DEPENDENCY ANALYSIS
 ==================================================
-first -> second (internal)
-second -> third (internal)
-third -> first (internal)
+Animal.speak -> prepare_sound (unknown)
+Dog.create -> cls (unknown)
 
 ==================================================
 DETECTED CYCLES
 ==================================================
-first -> second -> third -> first
+No cycles detected.
 
 ==================================================
 SOURCE CODE STRUCTURE
 ==================================================
 example.py
-├── first
-├── second
-└── third
+├── Animal
+│   ├── __init__
+│   └── speak
+│       └── prepare_sound
+├── Dog
+│   ├── identify
+│   └── create
+├── calculate
+└── fetch_data

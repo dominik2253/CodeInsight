@@ -122,3 +122,63 @@ def test_save_report(tmp_path):
     saved_report = output_path.read_text(encoding="utf-8")
 
     assert saved_report == report
+
+def test_generate_report_structure_tree():
+    analysis_result = {
+        "file": "example.py",
+        "functions": [],
+        "dependency_graph": {
+            "functions": [],
+            "dependencies": [],
+        },
+        "cycles": [],
+        "structure_tree": {
+            "name": "example.py",
+            "type": "module",
+            "children": [
+                {
+                    "name": "calculate",
+                    "type": "function",
+                    "children": [],
+                }
+            ],
+        },
+    }
+
+    report = generate_report(analysis_result)
+
+    assert "SOURCE CODE STRUCTURE" in report
+    assert "example.py" in report
+    assert "calculate" in report
+
+def test_generate_report_without_structure_tree():
+    analysis_result = {
+        "file": "example.py",
+        "functions": [],
+        "dependency_graph": {
+            "functions": [],
+            "dependencies": [],
+        },
+        "cycles": [],
+    }
+
+    report = generate_report(analysis_result)
+
+    assert "SOURCE CODE STRUCTURE" in report
+    assert "Structure tree not available." in report
+
+def test_generate_report_empty_structure_tree():
+    analysis_result = {
+        "file": "example.py",
+        "functions": [],
+        "dependency_graph": {
+            "functions": [],
+            "dependencies": [],
+        },
+        "cycles": [],
+        "structure_tree": [],
+    }
+
+    report = generate_report(analysis_result)
+
+    assert "Structure tree not available." in report
