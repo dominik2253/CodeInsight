@@ -53,3 +53,59 @@ def test_generate_report_function_overview():
     assert "Parameters: price, tax" in report
     assert "Returns: total" in report
     assert "Calls: sum" in report
+
+def test_generate_report_dependencies():
+    analysis_result = {
+        "file": "example.py",
+        "functions": [],
+        "dependency_graph": {
+            "functions": ["first", "second"],
+            "dependencies": [
+                {
+                    "source": "first",
+                    "target": "second",
+                    "name": "second",
+                    "type": "internal",
+                },
+            ],
+        },
+        "cycles": [],
+    }
+
+    report = generate_report(analysis_result)
+
+    assert "DEPENDENCY ANALYSIS" in report
+    assert "first -> second (internal)" in report
+
+def test_generate_report_cycles():
+    analysis_result = {
+        "file": "example.py",
+        "functions": [],
+        "dependency_graph": {
+            "functions": [],
+            "dependencies": [],
+        },
+        "cycles": [
+            ["first", "second", "third", "first"],
+        ],
+    }
+
+    report = generate_report(analysis_result)
+
+    assert "DETECTED CYCLES" in report
+    assert "first -> second -> third -> first" in report
+
+def test_generate_report_without_cycles():
+    analysis_result = {
+        "file": "example.py",
+        "functions": [],
+        "dependency_graph": {
+            "functions": [],
+            "dependencies": [],
+        },
+        "cycles": [],
+    }
+
+    report = generate_report(analysis_result)
+
+    assert "No cycles detected." in report
