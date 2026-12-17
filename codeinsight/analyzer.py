@@ -254,46 +254,6 @@ class FunctionCallVisitor(ast.NodeVisitor):
         """Skip lambda expressions."""
         pass
 
-
-    
-def visit_Call(self, node):
-    """
-    Identify a function call and collect its name and invocation style.
-    """
-
-    call_name = get_call_name(node.func)
-
-    if call_name:
-
-        if isinstance(node.func, ast.Attribute):
-            call_kind = "method"
-
-        elif isinstance(node.func, ast.Name):
-            call_kind = "function"
-
-        else:
-            call_kind = "unknown"
-
-        self.calls.append({
-            "name": call_name,
-            "call_kind": call_kind
-        })
-
-    self.generic_visit(node)
-
-
-    def visit_FunctionDef(self, node):
-        """Skip nested function definitions."""
-        pass
-
-    def visit_AsyncFunctionDef(self, node):
-        """Skip nested asynchronous function definitions."""
-        pass
-
-    def visit_Lambda(self, node):
-        """Skip lambda expressions."""
-        pass
-
 def get_call_name(node):
     """
     Extract the full name of a function call from an AST node.

@@ -3,6 +3,7 @@ from codeinsight.analyzer import (
     find_functions,
     get_function_calls,
     get_call_details,
+    analyze_source,
 )
 
 
@@ -200,3 +201,267 @@ def broken_function(
 
 def test_validate_empty_source():
     assert validate_source("") is True
+
+def test_detect_recursive_function():
+    source = """
+def recursive():
+    recursive()
+"""
+
+    functions = find_functions(source)
+    graph = get_dependency_tree(functions)
+    cycles = find_cycles(graph)
+
+    assert len(cycles) == 1
+    assert cycles[0][0] == cycles[0][-1]
+    assert cycles[0][0] == "recursive"
+
+def test_duplicate_dependencies():
+    source = """
+def first():
+    second()
+    second()
+    second()
+
+def second():
+    pass
+"""
+
+    functions = find_functions(source)
+    graph = get_dependency_tree(functions)
+
+    assert len(graph["dependencies"]) == 1
+    assert graph["dependencies"][0]["source"] == "first"
+    assert graph["dependencies"][0]["target"] == "second"
+
+def test_classify_method_call():
+    source = """
+class Calculator:
+    def calculate(self):
+        self.validate()
+
+    def validate(self):
+        pass
+"""
+
+    functions = find_functions(source)
+
+    calculate = next(
+        function for function in functions
+        if function.name == "calculate"
+    )
+
+    details = get_call_details(calculate, functions)
+
+    assert len(details) == 1
+    assert details[0]["name"] == "self.validate"
+    assert details[0]["call_kind"] == "method"
+    assert details[0]["type"] == "internal"
+    assert details[0]["target"] == "Calculator.validate"
+
+def test_analyze_empty_file(tmp_path):
+    file_path = tmp_path / "empty.py"
+    file_path.write_text("", encoding="utf-8")
+
+    result = analyze_source(file_path)
+
+    assert result["functions"] == []
+    assert result["dependency_graph"]["functions"] == []
+    assert result["dependency_graph"]["dependencies"] == []
+    assert result["cycles"] == []
+
+def test_multiple_dependencies():
+    source = """
+def main():
+    load_data()
+    process_data()
+    save_data()
+
+def load_data():
+    pass
+
+def process_data():
+    pass
+
+def save_data():
+    pass
+"""
+
+    functions = find_functions(source)
+    graph = get_dependency_tree(functions)
+
+    dependencies = [
+        dependency["target"]
+        for dependency in graph["dependencies"]
+        if dependency["source"] == "main"
+    ]
+
+    assert len(dependencies) == 3
+    assert set(dependencies) == {
+        "load_data",
+        "process_data",
+        "save_data"
+    }
+
+def test_method_call_from_another_class():
+    source = """
+class Database:
+    def connect(self):
+        pass
+
+class Application:
+    def start(self):
+        database = Database()
+        database.connect()
+"""
+
+    functions = find_functions(source)
+
+    start = next(
+        function for function in functions
+        if function.name == "start"
+    )
+
+    details = get_call_details(start, functions)
+
+    connect_call = next(
+        call for call in details
+        if call["name"] == "database.connect"
+    )
+
+    assert connect_call["call_kind"] == "method"
+    assert connect_call["type"] == "unknown"
+    assert connect_call["target"] is None
+
+def test_classmethod_call():
+    source = """
+class User:
+    @classmethod
+    def create(cls):
+        cls.validate()
+
+    @classmethod
+    def validate(cls):
+        pass
+"""
+
+    functions = find_functions(source)
+
+    create = next(
+        function for function in functions
+        if function.name == "create"
+    )
+
+    details = get_call_details(create, functions)
+
+    assert len(details) == 1
+    assert details[0]["name"] == "cls.validate"
+    assert details[0]["call_kind"] == "method"
+    assert details[0]["type"] == "internal"
+    assert details[0]["target"] == "User.validate"
+
+def test_nested_branching_dependencies():
+    source = """
+def main():
+    load_data()
+    save_data()
+
+def load_data():
+    read_file()
+
+def read_file():
+    pass
+
+def save_data():
+    pass
+"""
+
+    functions = find_functions(source)
+    graph = get_dependency_tree(functions)
+
+    dependencies = get_all_dependencies(graph, "main")
+
+    targets = {
+        dependency["target"]
+        for dependency in dependencies
+    }
+
+    assert targets == {
+        "load_data",
+        "read_file",
+        "save_data"
+    }
+
+def test_get_all_dependencies_with_cycle():
+    source = """
+def first():
+    second()
+
+def second():
+    third()
+
+def third():
+    first()
+"""
+
+    functions = find_functions(source)
+    graph = get_dependency_tree(functions)
+
+    dependencies = get_all_dependencies(graph, "first")
+
+    targets = {
+        dependency["target"]
+        for dependency in dependencies
+    }
+
+    assert targets == {
+        "second",
+        "third",
+        "first"
+    }
+
+def test_nested_function_calls_are_separated():
+    source = """
+def outer():
+    def inner():
+        calculate()
+
+    save()
+"""
+
+    functions = find_functions(source)
+
+    outer = next(
+        function for function in functions
+        if function.name == "outer"
+    )
+
+    inner = next(
+        function for function in functions
+        if function.name == "inner"
+    )
+
+    outer_calls = get_function_calls(outer)
+    inner_calls = get_function_calls(inner)
+
+    assert outer_calls == ["save"]
+    assert inner_calls == ["calculate"]
+
+def test_analyze_file_with_only_comments(tmp_path):
+    file_path = tmp_path / "comments.py"
+
+    file_path.write_text(
+        """
+# This is a comment.
+
+# Another comment.
+""",
+        encoding="utf-8"
+    )
+
+    result = analyze_source(file_path)
+
+    assert result["functions"] == []
+    assert result["dependency_graph"]["functions"] == []
+    assert result["dependency_graph"]["dependencies"] == []
+    assert result["cycles"] == []
