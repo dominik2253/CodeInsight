@@ -45,3 +45,11 @@ third -> first (internal)
 DETECTED CYCLES
 ==================================================
 first -> second -> third -> first
+
+==================================================
+SOURCE CODE STRUCTURE
+==================================================
+example.py
+├── first
+├── second
+└── third

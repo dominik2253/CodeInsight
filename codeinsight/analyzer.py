@@ -343,9 +343,45 @@ def get_structure_tree(source, file_name="module"):
 
     return root
 
+def format_structure_tree(structure_tree):
+    """
+    Format a structural hierarchy as a readable tree.
 
+    Args:
+        structure_tree: Structure tree returned by get_structure_tree().
 
+    Returns:
+        str: Formatted structural hierarchy.
+    """
 
+    lines = [structure_tree["name"]]
+
+    def visit_children(children, prefix=""):
+
+        for index, child in enumerate(children):
+
+            is_last = index == len(children) - 1
+
+            connector = "└── " if is_last else "├── "
+
+            lines.append(
+                prefix + connector + child["name"]
+            )
+
+            next_prefix = (
+                prefix + "    "
+                if is_last
+                else prefix + "│   "
+            )
+
+            visit_children(
+                child["children"],
+                next_prefix
+            )
+
+    visit_children(structure_tree["children"])
+
+    return "\n".join(lines)
 
 def get_function_info(function, all_functions):
     """
@@ -382,9 +418,6 @@ def get_function_info(function, all_functions):
         "calls": get_function_calls(function),
         "call_details": get_call_details(function, all_functions)
     }
-
-
-
 
 class FunctionCallVisitor(ast.NodeVisitor):
     """
@@ -482,9 +515,6 @@ def get_function_calls(function):
         call["name"] for call in visitor.calls
     ))
 
-
-
-
 def get_call_details(function, all_functions):
     """
     Identify function calls and resolve their definitions.
@@ -530,10 +560,6 @@ def get_call_details(function, all_functions):
         })
 
     return call_details
-
-
-
-
 
 def resolve_function_call(function, call_name, all_functions):
     """
@@ -612,8 +638,6 @@ def resolve_function_call(function, call_name, all_functions):
             return target
 
     return None
-
-
 
 def get_parameters(function):
     """
@@ -711,7 +735,6 @@ class ReturnValueVisitor(ast.NodeVisitor):
     def visit_Lambda(self, node):
         pass
 
-
 def get_return_values(function):
     """
     Extract return statements from a function
@@ -730,7 +753,6 @@ def get_return_values(function):
         visitor.visit(statement)
 
     return visitor.return_values
-
 
 def get_dependencies(function, all_functions):
     """
@@ -764,9 +786,6 @@ def get_dependencies(function, all_functions):
             dependencies.append(target.qualified_name)
 
     return dependencies
-
-
-
 
 def get_dependency_tree(all_functions):
     """
@@ -828,7 +847,6 @@ def get_dependency_tree(all_functions):
         "dependencies": dependencies
     }
 
-
 def get_all_dependencies(dependency_graph, function_name):
     """
     Get all direct and indirect dependencies of a function.
@@ -882,7 +900,6 @@ def get_all_dependencies(dependency_graph, function_name):
     visit_function(function_name)
 
     return all_dependencies
-
 
 def find_cycles(dependency_graph):
     """
@@ -984,6 +1001,12 @@ def analyze_source(file_path):
     # Check whether the source code has valid Python syntax.
     validate_source(source)
 
+    # Build the structural hierarchy of the source file.
+    structure_tree = get_structure_tree(
+        source,
+        Path(file_path).name
+    )
+
     # Find all functions and methods in the source code.
     functions = find_functions(source)
 
@@ -1005,9 +1028,11 @@ def analyze_source(file_path):
     cycles = find_cycles(dependency_graph)
 
     # Return all collected analysis results.
+    # Return all collected analysis results.
     return {
         "file": str(file_path),
         "functions": function_info,
         "dependency_graph": dependency_graph,
         "cycles": cycles,
+        "structure_tree": structure_tree,
     }

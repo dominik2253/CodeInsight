@@ -5,8 +5,8 @@ from codeinsight.analyzer import (
     get_call_details,
     analyze_source,
     get_structure_tree,
+    format_structure_tree,
 )
-
 
 def test_find_function_calls():
     source = """
@@ -22,7 +22,6 @@ def first():
     calls = get_function_calls(function)
 
     assert calls == ["second", "print", "len"]
-
 
 def test_classify_internal_call():
     source = """
@@ -40,7 +39,6 @@ def second():
     assert details[0]["type"] == "internal"
     assert details[0]["target"] == "second"
 
-
 def test_classify_builtin_call():
     source = """
 def process():
@@ -52,7 +50,6 @@ def process():
 
     assert details[0]["name"] == "print"
     assert details[0]["type"] == "builtin"
-
 
 def test_classify_unknown_call():
     source = """
@@ -67,14 +64,11 @@ def process():
     assert details[0]["type"] == "unknown"
     assert details[0]["target"] is None
 
-
 from codeinsight.analyzer import (
     get_dependency_tree,
     get_all_dependencies,
     find_cycles,
 )
-
-
 def test_dependency_tree():
     source = """
 def first():
@@ -100,7 +94,6 @@ def third():
 
     assert targets == ["second", "third"]
 
-
 def test_get_all_dependencies():
     source = """
 def first():
@@ -124,7 +117,6 @@ def third():
     ]
 
     assert targets == ["second", "third"]
-
 
 def test_detect_dependency_cycle():
     source = """
@@ -151,7 +143,6 @@ def third():
         "third",
     }
 
-
 def test_no_dependency_cycles():
     source = """
 def first():
@@ -168,7 +159,6 @@ def second():
 
     assert cycles == []
 
-
 import pytest
 
 from codeinsight.analyzer import (
@@ -176,11 +166,9 @@ from codeinsight.analyzer import (
     validate_source,
 )
 
-
 def test_load_nonexistent_file():
     with pytest.raises(FileNotFoundError):
         load_source("nonexistent_file.py")
-
 
 def test_load_invalid_extension(tmp_path):
     file_path = tmp_path / "example.txt"
@@ -188,7 +176,6 @@ def test_load_invalid_extension(tmp_path):
 
     with pytest.raises(ValueError):
         load_source(file_path)
-
 
 def test_validate_invalid_syntax():
     source = """
@@ -198,7 +185,6 @@ def broken_function(
 
     with pytest.raises(SyntaxError):
         validate_source(source)
-
 
 def test_validate_empty_source():
     assert validate_source("") is True
@@ -467,7 +453,6 @@ def test_analyze_file_with_only_comments(tmp_path):
     assert result["dependency_graph"]["dependencies"] == []
     assert result["cycles"] == []
 
-
 def test_bare_method_call_resolves_global_function():
     source = """
 def second():
@@ -494,7 +479,6 @@ class Example:
     assert details[0]["name"] == "second"
     assert details[0]["type"] == "internal"
     assert details[0]["target"] == "second"
-
 
 def test_nested_function_resolution_inside_method():
     source = """
@@ -626,7 +610,6 @@ def do_nothing():
     
     assert functions["do_nothing"]["return_values"] == []
 
-
 def test_structure_tree_with_module_functions():
     source = """
 def first():
@@ -650,7 +633,6 @@ def second():
         child["type"] == "function"
         for child in tree["children"]
     )
-
 
 def test_structure_tree_with_class_and_methods():
     source = """
@@ -679,7 +661,6 @@ class Calculator:
         for child in calculator["children"]
     )
 
-
 def test_structure_tree_with_nested_functions():
     source = """
 def outer():
@@ -697,7 +678,6 @@ def outer():
 
     assert inner["type"] == "nested"
     assert inner["children"] == []
-
 
 def test_structure_tree_with_mixed_elements():
     source = """
@@ -731,7 +711,6 @@ def save():
     assert process["type"] == "method"
     assert validate["type"] == "nested"
 
-
 def test_structure_tree_with_empty_source():
     tree = get_structure_tree("", "empty.py")
 
@@ -740,7 +719,6 @@ def test_structure_tree_with_empty_source():
         "type": "module",
         "children": []
     }
-
 
 def test_structure_tree_with_empty_class():
     source = """
@@ -755,7 +733,6 @@ class Empty:
     assert empty["name"] == "Empty"
     assert empty["type"] == "class"
     assert empty["children"] == []
-
 
 def test_structure_tree_with_nested_classes():
     source = """
@@ -780,7 +757,6 @@ class Outer:
 
     assert process["type"] == "method"
 
-
 def test_structure_tree_with_special_methods():
     source = """
 class Example:
@@ -804,3 +780,38 @@ class Example:
 
     assert create["type"] == "classmethod"
     assert create["is_async"] is True
+
+def test_format_structure_tree():
+    source = """
+def main():
+    pass
+
+class Calculator:
+    def calculate(self):
+        def validate():
+            pass
+
+        pass
+
+def save():
+    pass
+"""
+
+    tree = get_structure_tree(source, "example.py")
+    formatted = format_structure_tree(tree)
+
+    expected = """example.py
+├── main
+├── Calculator
+│   └── calculate
+│       └── validate
+└── save"""
+
+    assert formatted == expected
+
+def test_format_empty_structure_tree():
+    tree = get_structure_tree("", "empty.py")
+
+    formatted = format_structure_tree(tree)
+
+    assert formatted == "empty.py"

@@ -1,3 +1,5 @@
+from codeinsight.analyzer import format_structure_tree
+
 def generate_report(analysis_result):
     """
     Generate a readable text report from analysis results.
@@ -8,7 +10,7 @@ def generate_report(analysis_result):
     Returns:
         str: Formatted analysis report.
     """
-
+    structure_tree = analysis_result.get("structure_tree")
     # Extract general information.
     file_name = analysis_result["file"]
     functions = analysis_result["functions"]
@@ -102,7 +104,20 @@ def generate_report(analysis_result):
     else:
         report.append("No cycles detected.")
 
+    # Add source code structure.
+    report.append("")
+    report.append("=" * 50)
+    report.append("SOURCE CODE STRUCTURE")
+    report.append("=" * 50)
+
+    if structure_tree:
+        structure_output = format_structure_tree(structure_tree)
+        report.append(structure_output)
+    else:
+        report.append("Structure tree not available.")
+
     return "\n".join(report)
+
 def save_report(report, output_path):
     """
     Save the generated report to a text file.
