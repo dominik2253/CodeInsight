@@ -815,3 +815,170 @@ def test_format_empty_structure_tree():
     formatted = format_structure_tree(tree)
 
     assert formatted == "empty.py"
+
+
+from codeinsight.analyzer import find_classes
+
+
+def test_find_classes_basic():
+    source = """
+class Animal:
+    pass
+
+class Dog:
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert len(result) == 2
+    assert result[0]["name"] == "Animal"
+    assert result[1]["name"] == "Dog"
+
+
+def test_find_classes_line_numbers():
+    source = """
+class Animal:
+    pass
+
+
+class Dog:
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["lineno"] == 2
+    assert result[1]["lineno"] == 6
+
+
+def test_find_classes_inheritance():
+    source = """
+class Animal:
+    pass
+
+class Dog(Animal):
+    pass
+
+class GuideDog(Dog):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["bases"] == []
+    assert result[1]["bases"] == ["Animal"]
+    assert result[2]["bases"] == ["Dog"]
+
+
+def test_find_classes_multiple_inheritance():
+    source = """
+class Flying:
+    pass
+
+class Swimming:
+    pass
+
+class Duck(Flying, Swimming):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[2]["bases"] == ["Flying", "Swimming"]
+
+
+def test_find_classes_no_classes():
+    source = """
+def calculate():
+    return 10
+"""
+
+    result = find_classes(source)
+
+    assert result == []
+
+
+def test_find_classes_nested_classes():
+    source = """
+class Outer:
+    class Inner:
+        pass
+"""
+
+    result = find_classes(source)
+
+    assert len(result) == 2
+    assert result[0]["name"] == "Outer"
+    assert result[1]["name"] == "Inner"
+    assert result[1]["qualified_name"] == "Outer.Inner"
+
+
+def test_find_class_attributes():
+    source = """
+class Animal:
+    category = "Mammal"
+    legs = 4
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["attributes"] == ["category", "legs"]
+
+
+def test_find_class_attributes_empty():
+    source = """
+class Animal:
+    def speak(self):
+        pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["attributes"] == []
+
+
+def test_find_class_attributes_multiple_types():
+    source = """
+class Example:
+    name = "Test"
+    count = 10
+    enabled = True
+    items = []
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["attributes"] == [
+        "name",
+        "count",
+        "enabled",
+        "items"
+    ]
+
+
+def test_find_class_attributes_annotated():
+    source = """
+class Example:
+    name: str
+    age: int = 20
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["attributes"] == ["name", "age"]
+
+
+def test_find_class_attributes_nested_class():
+    source = """
+class Outer:
+    outer_value = 10
+
+    class Inner:
+        inner_value = 20
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["attributes"] == ["outer_value"]
+    assert result[1]["attributes"] == ["inner_value"]

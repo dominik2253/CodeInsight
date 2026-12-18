@@ -30,7 +30,6 @@ def load_source(file_path):
 
     return file_path.read_text(encoding="utf-8")
 
-
 def validate_source(source):
     """
     Validate Python source code syntax.
@@ -48,10 +47,6 @@ def validate_source(source):
     ast.parse(source)
 
     return True
-
-
-
-
 
 def find_functions(source):
     """
@@ -1036,3 +1031,98 @@ def analyze_source(file_path):
         "cycles": cycles,
         "structure_tree": structure_tree,
     }
+
+def find_classes(source):
+    """
+    Find all class definitions and collect basic information.
+
+    Args:
+        source: Python source code as string.
+
+    Returns:
+        List of dictionaries containing class information.
+    """
+
+    tree = ast.parse(source)
+    classes = []
+
+    def get_base_name(base):
+        """
+        Get the name of a parent class.
+        """
+
+        return ast.unparse(base)
+
+    def visit_class(node, parent_name=None):
+        """
+        Process a class definition, including nested classes.
+        """
+
+        qualified_name = (
+            f"{parent_name}.{node.name}"
+            if parent_name
+            else node.name
+        )
+
+        class_info = {
+            "name": node.name,
+            "qualified_name": qualified_name,
+            "lineno": node.lineno,
+            "bases": [
+                get_base_name(base)
+                for base in node.bases
+            ],
+            "methods": [],
+            "attributes": get_class_attributes(node),
+            "instance_attributes": [],
+            "nested_classes": []
+        }
+
+        classes.append(class_info)
+
+        for child in node.body:
+            if isinstance(child, ast.ClassDef):
+                class_info["nested_classes"].append(child.name)
+                visit_class(child, qualified_name)
+
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            visit_class(node)
+
+    return classes
+
+def get_attribute_names(target):
+    """
+    Extract attribute names from an assignment target.
+    """
+
+    if isinstance(target, ast.Name):
+        return [target.id]
+
+    if isinstance(target, (ast.Tuple, ast.List)):
+        names = []
+
+        for element in target.elts:
+            names.extend(get_attribute_names(element))
+
+        return names
+
+    return []
+
+def get_class_attributes(node):
+    """
+    Find class-level attributes.
+    """
+
+    attributes = []
+
+    for child in node.body:
+
+        if isinstance(child, ast.Assign):
+            for target in child.targets:
+                attributes.extend(get_attribute_names(target))
+
+        elif isinstance(child, ast.AnnAssign):
+            attributes.extend(get_attribute_names(child.target))
+
+    return attributes
