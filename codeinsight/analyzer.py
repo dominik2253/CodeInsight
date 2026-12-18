@@ -978,6 +978,54 @@ def find_cycles(dependency_graph):
 
     return cycles
 
+def find_imports(source):
+    """
+    Find all imports in Python source code.
+
+    Args:
+        source: Python source code as string.
+
+    Returns:
+        List of dictionaries containing import information.
+    """
+
+    tree = ast.parse(source)
+    imports = []
+
+    for node in ast.walk(tree):
+
+        if isinstance(node, ast.Import):
+
+            for alias in node.names:
+
+                imports.append({
+                    "module": alias.name,
+                    "name": None,
+                    "alias": alias.asname,
+                    "type": "direct",
+                    "lineno": node.lineno,
+                })
+
+
+        elif isinstance(node, ast.ImportFrom):
+
+            for alias in node.names:
+
+                imports.append({
+                    "module": node.module,
+                    "name": alias.name,
+                    "alias": alias.asname,
+                    "type": "from",
+                    "lineno": node.lineno,
+                    "level": node.level,
+                    "is_relative": node.level > 0,
+                })
+
+
+    imports.sort(key=lambda item: item["lineno"])
+
+    return imports
+
 def analyze_source(file_path):
     """
     Analyze a Python source file and collect all analysis results.
@@ -1072,6 +1120,8 @@ def find_classes(source):
                 get_base_name(base)
                 for base in node.bases
             ],
+            "parent_classes": [],
+            "external_bases": [],
             "methods": get_class_methods(node),
             "attributes": get_class_attributes(node),
             "instance_attributes": get_instance_attributes(node),
@@ -1088,7 +1138,26 @@ def find_classes(source):
     for node in tree.body:
         if isinstance(node, ast.ClassDef):
             visit_class(node)
+    # Identify internal and external parent classes.
+    class_names = {
+        class_info["name"]
+        for class_info in classes
+    }
 
+    qualified_class_names = {
+        class_info["qualified_name"]
+        for class_info in classes
+    }
+
+    for class_info in classes:
+        for base in class_info["bases"]:
+            if (
+                base in class_names
+                or base in qualified_class_names
+            ):
+                class_info["parent_classes"].append(base)
+            else:
+                class_info["external_bases"].append(base)
     return classes
 
 def get_attribute_names(target):

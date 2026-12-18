@@ -6,6 +6,7 @@ from codeinsight.analyzer import (
     analyze_source,
     get_structure_tree,
     format_structure_tree,
+    find_imports,
 )
 
 def test_find_function_calls():
@@ -1172,3 +1173,256 @@ class Outer:
 
     assert result[0]["methods"][0]["name"] == "outer_method"
     assert result[1]["methods"][0]["name"] == "inner_method"
+
+
+def test_find_class_internal_inheritance():
+    source = """
+class Animal:
+    pass
+
+class Dog(Animal):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["parent_classes"] == []
+    assert result[1]["parent_classes"] == ["Animal"]
+    assert result[1]["external_bases"] == []
+
+
+def test_find_class_external_inheritance():
+    source = """
+class CustomError(Exception):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["parent_classes"] == []
+    assert result[0]["external_bases"] == ["Exception"]
+
+
+def test_find_class_multiple_inheritance_analysis():
+    source = """
+class Flying:
+    pass
+
+class Swimming:
+    pass
+
+class Duck(Flying, Swimming):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[2]["parent_classes"] == [
+        "Flying",
+        "Swimming"
+    ]
+    assert result[2]["external_bases"] == []
+
+
+def test_find_class_mixed_inheritance():
+    source = """
+class Animal:
+    pass
+
+class Dog(Animal, ABC):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[1]["parent_classes"] == ["Animal"]
+    assert result[1]["external_bases"] == ["ABC"]
+
+
+def test_find_class_inheritance_parent_defined_later():
+    source = """
+class Dog(Animal):
+    pass
+
+class Animal:
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["parent_classes"] == ["Animal"]
+    assert result[1]["parent_classes"] == []
+
+
+def test_find_class_no_inheritance():
+    source = """
+class Animal:
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["parent_classes"] == []
+    assert result[0]["external_bases"] == []
+
+def test_find_class_nested_inheritance():
+    source = """
+class Outer:
+    class Inner:
+        pass
+
+class Example(Outer.Inner):
+    pass
+"""
+
+    result = find_classes(source)
+
+    example = next(
+        cls for cls in result
+        if cls["name"] == "Example"
+    )
+
+    assert example["parent_classes"] == ["Outer.Inner"]
+    assert example["external_bases"] == []
+
+
+def test_find_imports_single_direct_import():
+    source = "import os"
+
+    result = find_imports(source)
+
+    assert len(result) == 1
+    assert result[0]["module"] == "os"
+    assert result[0]["name"] is None
+    assert result[0]["alias"] is None
+    assert result[0]["type"] == "direct"
+    assert result[0]["lineno"] == 1
+
+
+def test_find_imports_multiple_direct_imports():
+    source = """
+import os
+import sys
+"""
+
+    result = find_imports(source)
+
+    assert len(result) == 2
+    assert result[0]["module"] == "os"
+    assert result[1]["module"] == "sys"
+
+
+def test_find_imports_direct_import_alias():
+    source = "import numpy as np"
+
+    result = find_imports(source)
+
+    assert len(result) == 1
+    assert result[0]["module"] == "numpy"
+    assert result[0]["alias"] == "np"
+
+
+def test_find_imports_from_import():
+    source = "from pathlib import Path"
+
+    result = find_imports(source)
+
+    assert len(result) == 1
+    assert result[0]["module"] == "pathlib"
+    assert result[0]["name"] == "Path"
+    assert result[0]["type"] == "from"
+
+
+def test_find_imports_multiple_names():
+    source = "from collections import defaultdict, Counter"
+
+    result = find_imports(source)
+
+    assert len(result) == 2
+    assert result[0]["name"] == "defaultdict"
+    assert result[1]["name"] == "Counter"
+
+
+def test_find_imports_empty():
+    source = """
+def calculate():
+    return 10
+"""
+
+    result = find_imports(source)
+
+    assert result == []
+
+
+def test_find_imports_multiple_modules_on_one_line():
+    source = "import os, sys"
+
+    result = find_imports(source)
+
+    assert len(result) == 2
+    assert result[0]["module"] == "os"
+    assert result[1]["module"] == "sys"
+
+
+def test_find_imports_relative_import():
+    source = "from .utils import helper"
+
+    result = find_imports(source)
+
+    assert len(result) == 1
+    assert result[0]["module"] == "utils"
+    assert result[0]["name"] == "helper"
+
+
+def test_find_imports_wildcard():
+    source = "from module import *"
+
+    result = find_imports(source)
+
+    assert len(result) == 1
+    assert result[0]["module"] == "module"
+    assert result[0]["name"] == "*"
+
+
+def test_find_imports_multiple_aliases():
+    source = "from collections import defaultdict as dd, Counter as C"
+
+    result = find_imports(source)
+
+    assert len(result) == 2
+    assert result[0]["name"] == "defaultdict"
+    assert result[0]["alias"] == "dd"
+    assert result[1]["name"] == "Counter"
+    assert result[1]["alias"] == "C"
+
+
+def test_find_imports_inside_function():
+    source = """
+def calculate():
+    import math
+    from pathlib import Path
+"""
+
+    result = find_imports(source)
+
+    assert len(result) == 2
+    assert result[0]["module"] == "math"
+    assert result[1]["module"] == "pathlib"
+
+
+def test_find_imports_relative_level():
+    source = "from ..utils import helper"
+
+    result = find_imports(source)
+
+    assert result[0]["level"] == 2
+    assert result[0]["is_relative"] is True
+
+
+def test_find_imports_absolute_level():
+    source = "from pathlib import Path"
+
+    result = find_imports(source)
+
+    assert result[0]["level"] == 0
+    assert result[0]["is_relative"] is False
