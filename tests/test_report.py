@@ -182,3 +182,98 @@ def test_generate_report_empty_structure_tree():
     report = generate_report(analysis_result)
 
     assert "Structure tree not available." in report
+
+
+def test_generate_report_imports():
+    analysis_result = {
+        "file": "example.py",
+        "functions": [],
+        "dependency_graph": {
+            "functions": [],
+            "dependencies": [],
+        },
+        "cycles": [],
+        "imports": [
+            {
+                "module": "os",
+                "name": None,
+                "alias": None,
+                "type": "direct",
+                "lineno": 1,
+                "category": "standard_library",
+            },
+            {
+                "module": "numpy",
+                "name": None,
+                "alias": "np",
+                "type": "direct",
+                "lineno": 2,
+                "category": "third_party",
+            },
+            {
+                "module": "helpers",
+                "name": None,
+                "alias": None,
+                "type": "direct",
+                "lineno": 3,
+                "category": "local",
+            },
+        ],
+    }
+
+    report = generate_report(analysis_result)
+
+    assert "IMPORT ANALYSIS" in report
+    assert "STANDARD LIBRARY" in report
+    assert "os" in report
+    assert "THIRD PARTY" in report
+    assert "numpy" in report
+    assert "as np" in report
+    assert "LOCAL MODULES" in report
+    assert "helpers" in report
+
+
+def test_generate_report_import_details():
+    analysis_result = {
+        "file": "example.py",
+        "functions": [],
+        "dependency_graph": {
+            "functions": [],
+            "dependencies": [],
+        },
+        "cycles": [],
+        "imports": [
+            {
+                "module": "collections",
+                "name": "Counter",
+                "alias": "Count",
+                "type": "from",
+                "lineno": 5,
+                "category": "standard_library",
+            },
+        ],
+    }
+
+    report = generate_report(analysis_result)
+
+    assert "collections" in report
+    assert "Counter" in report
+    assert "as Count" in report
+    assert "Line: 5" in report
+
+
+def test_generate_report_without_imports():
+    analysis_result = {
+        "file": "example.py",
+        "functions": [],
+        "dependency_graph": {
+            "functions": [],
+            "dependencies": [],
+        },
+        "cycles": [],
+    }
+
+    report = generate_report(analysis_result)
+
+    assert "IMPORT ANALYSIS" in report
+    assert "No imports found." in report

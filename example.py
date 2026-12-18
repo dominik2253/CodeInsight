@@ -1,8 +1,29 @@
-import os
-import sys as system
+class Animal:
 
-from pathlib import Path
-from collections import defaultdict, Counter
+    def __init__(self, name):
+        self.name = name
 
-from .utils import helper
-from external_package import *
+    def speak(self):
+        def prepare_sound():
+            return "sound"
+
+        return prepare_sound()
+
+
+class Dog(Animal):
+
+    @staticmethod
+    def identify():
+        return "Dog"
+
+    @classmethod
+    def create(cls):
+        return cls("Buddy")
+
+
+def calculate(first, second):
+    return first + second
+
+
+async def fetch_data():
+    pass

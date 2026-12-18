@@ -7,6 +7,7 @@ from codeinsight.analyzer import (
     get_structure_tree,
     format_structure_tree,
     find_imports,
+    find_local_modules,
 )
 
 def test_find_function_calls():
@@ -1426,3 +1427,114 @@ def test_find_imports_absolute_level():
 
     assert result[0]["level"] == 0
     assert result[0]["is_relative"] is False
+
+
+def test_classify_standard_library_import():
+    source = "import os"
+
+    result = find_imports(source)
+
+    assert result[0]["category"] == "standard_library"
+
+
+def test_classify_third_party_import():
+    source = "import numpy"
+
+    result = find_imports(source)
+
+    assert result[0]["category"] == "third_party"
+
+
+def test_classify_standard_library_from_import():
+    source = "from pathlib import Path"
+
+    result = find_imports(source)
+
+    assert result[0]["category"] == "standard_library"
+
+
+def test_classify_multiple_import_categories():
+    source = """
+import os
+import requests
+"""
+
+    result = find_imports(source)
+
+    assert result[0]["category"] == "standard_library"
+    assert result[1]["category"] == "third_party"
+
+def test_classify_local_import():
+    source = "from codeinsight.analyzer import find_functions"
+    result = find_imports(source)
+
+    assert result[0]["category"] == "local"
+
+def test_classify_local_import():
+    source = "from codeinsight.analyzer import find_functions"
+    result = find_imports(source, local_modules={"codeinsight"})
+
+    assert result[0]["category"] == "local"
+
+def test_analyze_source_includes_imports(tmp_path):
+    source_file = tmp_path / "example.py"
+    source_file.write_text(
+        "import os\nimport numpy",
+        encoding="utf-8"
+    )
+
+    result = analyze_source(source_file)
+
+    assert "imports" in result
+    assert len(result["imports"]) == 2
+    assert result["imports"][0]["module"] == "os"
+    assert result["imports"][0]["category"] == "standard_library"
+    assert result["imports"][1]["module"] == "numpy"
+    assert result["imports"][1]["category"] == "third_party"
+
+def test_analyze_source_classifies_local_import(tmp_path):
+    helper_file = tmp_path / "helpers.py"
+    helper_file.write_text(
+        "def helper():\n    return 42",
+        encoding="utf-8"
+    )
+
+    source_file = tmp_path / "example.py"
+    source_file.write_text(
+        "import helpers",
+        encoding="utf-8"
+    )
+
+    result = analyze_source(source_file)
+
+    assert result["imports"][0]["module"] == "helpers"
+    assert result["imports"][0]["category"] == "local"
+
+def test_find_local_modules(tmp_path):
+    helper_file = tmp_path / "helpers.py"
+    helper_file.write_text("")
+
+    source_file = tmp_path / "example.py"
+    source_file.write_text("")
+
+    result = find_local_modules(source_file)
+
+    assert "helpers" in result;
+
+def test_analyze_source_classifies_local_package(tmp_path):
+    package_dir = tmp_path / "utils"
+    package_dir.mkdir()
+
+    init_file = package_dir / "__init__.py"
+    init_file.write_text("", encoding="utf-8")
+
+    source_file = tmp_path / "example.py"
+    source_file.write_text(
+        "import utils",
+        encoding="utf-8"
+    )
+
+    result = analyze_source(source_file)
+
+    assert result["imports"][0]["module"] == "utils"
+    assert result["imports"][0]["category"] == "local"

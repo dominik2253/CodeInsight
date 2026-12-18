@@ -34,6 +34,52 @@ def generate_report(analysis_result):
     report.append(f"Dependencies found: {dependency_count}")
     report.append(f"Cycles detected: {cycle_count}")
 
+    # Add import analysis.
+    report.append("")
+    report.append("=" * 50)
+    report.append("IMPORT ANALYSIS")
+    report.append("=" * 50)
+
+    imports = analysis_result.get("imports", [])
+
+    if not imports:
+        report.append("No imports found.")
+    else:
+        import_categories = {
+            "standard_library": "STANDARD LIBRARY",
+            "third_party": "THIRD PARTY",
+            "local": "LOCAL MODULES",
+        }
+
+        for category, title in import_categories.items():
+            category_imports = [
+                item for item in imports
+                if item["category"] == category
+            ]
+
+            if not category_imports:
+                continue
+
+            report.append("")
+            report.append(title)
+
+            for item in category_imports:
+                module = item["module"]
+                name = item["name"]
+                alias = item["alias"]
+                import_type = item["type"]
+                line = item["lineno"]
+
+                if import_type == "from":
+                    import_text = f"from {module} import {name}"
+                else:
+                    import_text = f"import {module}"
+
+                if alias:
+                    import_text += f" as {alias}"
+
+                report.append(f"  {import_text} (Line: {line})")
+
     # Add function overview.
     report.append("")
     report.append("=" * 50)
@@ -128,3 +174,4 @@ def save_report(report, output_path):
     """
     with open(output_path, "w", encoding="utf-8") as file:
         file.write(report)
+
