@@ -1031,7 +1031,7 @@ def analyze_source(file_path):
         "cycles": cycles,
         "structure_tree": structure_tree,
     }
-
+# Classes
 def find_classes(source):
     """
     Find all class definitions and collect basic information.
@@ -1072,9 +1072,9 @@ def find_classes(source):
                 get_base_name(base)
                 for base in node.bases
             ],
-            "methods": [],
+            "methods": get_class_methods(node),
             "attributes": get_class_attributes(node),
-            "instance_attributes": [],
+            "instance_attributes": get_instance_attributes(node),
             "nested_classes": []
         }
 
@@ -1110,6 +1110,7 @@ def get_attribute_names(target):
     return []
 
 def get_class_attributes(node):
+
     """
     Find class-level attributes.
     """
@@ -1126,3 +1127,85 @@ def get_class_attributes(node):
             attributes.extend(get_attribute_names(child.target))
 
     return attributes
+
+def get_instance_attributes(node):
+    """
+    Find instance attributes assigned through self.
+    """
+
+    attributes = []
+
+    for method in node.body:
+        if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+
+        for child in ast.walk(method):
+            if isinstance(child, ast.Assign):
+                targets = child.targets
+
+            elif isinstance(child, ast.AnnAssign):
+                targets = [child.target]
+
+            elif isinstance(child, ast.AugAssign):
+                targets = [child.target]
+
+            else:
+                continue
+
+            for target in targets:
+                if (
+                    isinstance(target, ast.Attribute)
+                    and isinstance(target.value, ast.Name)
+                    and target.value.id == "self"
+                ):
+                    if target.attr not in attributes:
+                        attributes.append(target.attr)
+
+    return attributes
+
+
+def get_class_methods(node):
+    """
+    Find methods defined directly inside a class.
+    """
+
+    methods = []
+
+    for child in node.body:
+        if not isinstance(
+            child,
+            (ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
+            continue
+
+        parameters = [
+            arg.arg
+            for arg in child.args.posonlyargs + child.args.args
+        ]
+
+        decorators = [
+            ast.unparse(decorator)
+            for decorator in child.decorator_list
+        ]
+
+        method_type = "instance"
+
+        if "classmethod" in decorators:
+            method_type = "class"
+
+        elif "staticmethod" in decorators:
+            method_type = "static"
+
+        methods.append({
+            "name": child.name,
+            "lineno": child.lineno,
+            "parameters": parameters,
+            "decorators": decorators,
+            "type": method_type,
+            "is_special": (
+                child.name.startswith("__")
+                and child.name.endswith("__")
+            )
+        })
+
+    return methods
