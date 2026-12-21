@@ -15,7 +15,6 @@ class Dog:
     assert result[0]["name"] == "Animal"
     assert result[1]["name"] == "Dog"
 
-
 def test_find_classes_line_numbers():
     source = """
 class Animal:
@@ -30,7 +29,6 @@ class Dog:
 
     assert result[0]["lineno"] == 2
     assert result[1]["lineno"] == 6
-
 
 def test_find_classes_inheritance():
     source = """
@@ -50,7 +48,6 @@ class GuideDog(Dog):
     assert result[1]["bases"] == ["Animal"]
     assert result[2]["bases"] == ["Dog"]
 
-
 def test_find_classes_multiple_inheritance():
     source = """
 class Flying:
@@ -67,7 +64,6 @@ class Duck(Flying, Swimming):
 
     assert result[2]["bases"] == ["Flying", "Swimming"]
 
-
 def test_find_classes_no_classes():
     source = """
 def calculate():
@@ -77,7 +73,6 @@ def calculate():
     result = find_classes(source)
 
     assert result == []
-
 
 def test_find_classes_nested_classes():
     source = """
@@ -93,7 +88,6 @@ class Outer:
     assert result[1]["name"] == "Inner"
     assert result[1]["qualified_name"] == "Outer.Inner"
 
-
 def test_find_class_attributes():
     source = """
 class Animal:
@@ -105,7 +99,6 @@ class Animal:
 
     assert result[0]["attributes"] == ["category", "legs"]
 
-
 def test_find_class_attributes_empty():
     source = """
 class Animal:
@@ -116,7 +109,6 @@ class Animal:
     result = find_classes(source)
 
     assert result[0]["attributes"] == []
-
 
 def test_find_class_attributes_multiple_types():
     source = """
@@ -136,7 +128,6 @@ class Example:
         "items"
     ]
 
-
 def test_find_class_attributes_annotated():
     source = """
 class Example:
@@ -147,7 +138,6 @@ class Example:
     result = find_classes(source)
 
     assert result[0]["attributes"] == ["name", "age"]
-
 
 def test_find_class_attributes_nested_class():
     source = """
@@ -175,7 +165,6 @@ class Animal:
 
     assert result[0]["instance_attributes"] == ["name", "age"]
 
-
 def test_find_instance_attributes_multiple_methods():
     source = """
 class Animal:
@@ -191,7 +180,6 @@ class Animal:
 
     assert result[0]["instance_attributes"] == ["name", "color"]
 
-
 def test_find_instance_attributes_unique():
     source = """
 class Animal:
@@ -204,7 +192,6 @@ class Animal:
     result = find_classes(source)
 
     assert result[0]["instance_attributes"] == ["name", "age"]
-
 
 def test_find_instance_attributes_in_conditions():
     source = """
@@ -220,7 +207,6 @@ class Animal:
 
     assert result[0]["instance_attributes"] == ["name"]
 
-
 def test_find_instance_attributes_empty():
     source = """
 class Animal:
@@ -233,7 +219,6 @@ class Animal:
     result = find_classes(source)
 
     assert result[0]["instance_attributes"] == []
-
 
 def test_find_instance_attributes_nested_class():
     source = """
@@ -250,7 +235,6 @@ class Outer:
 
     assert result[0]["instance_attributes"] == ["value"]
     assert result[1]["instance_attributes"] == ["value"]
-
 
 def test_find_class_methods():
     source = """
@@ -270,7 +254,6 @@ class Animal:
     assert methods[0]["name"] == "speak"
     assert methods[1]["name"] == "move"
 
-
 def test_find_class_methods_parameters():
     source = """
 class Calculator:
@@ -283,7 +266,6 @@ class Calculator:
     assert result[0]["methods"][0]["parameters"] == [
         "self", "a", "b"
     ]
-
 
 def test_find_class_methods_line_numbers():
     source = """
@@ -301,7 +283,6 @@ class Animal:
 
     assert methods[0]["lineno"] == 3
     assert methods[1]["lineno"] == 6
-
 
 def test_find_class_methods_special():
     source = """
@@ -324,7 +305,6 @@ class Animal:
     assert methods[1]["is_special"] is True
     assert methods[2]["is_special"] is False
 
-
 def test_find_class_methods_empty():
     source = """
 class Animal:
@@ -334,4 +314,125 @@ class Animal:
     result = find_classes(source)
 
     assert result[0]["methods"] == []
+
+def test_find_class_methods_nested_class():
+    source = """
+class Outer:
+    def outer_method(self):
+        pass
+
+    class Inner:
+        def inner_method(self):
+            pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["methods"][0]["name"] == "outer_method"
+    assert result[1]["methods"][0]["name"] == "inner_method"
+
+def test_find_class_internal_inheritance():
+    source = """
+class Animal:
+    pass
+
+class Dog(Animal):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["parent_classes"] == []
+    assert result[1]["parent_classes"] == ["Animal"]
+    assert result[1]["external_bases"] == []
+
+def test_find_class_external_inheritance():
+    source = """
+class CustomError(Exception):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["parent_classes"] == []
+    assert result[0]["external_bases"] == ["Exception"]
+
+def test_find_class_multiple_inheritance_analysis():
+    source = """
+class Flying:
+    pass
+
+class Swimming:
+    pass
+
+class Duck(Flying, Swimming):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[2]["parent_classes"] == [
+        "Flying",
+        "Swimming"
+    ]
+    assert result[2]["external_bases"] == []
+
+def test_find_class_mixed_inheritance():
+    source = """
+class Animal:
+    pass
+
+class Dog(Animal, ABC):
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[1]["parent_classes"] == ["Animal"]
+    assert result[1]["external_bases"] == ["ABC"]
+
+def test_find_class_inheritance_parent_defined_later():
+    source = """
+class Dog(Animal):
+    pass
+
+class Animal:
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["parent_classes"] == ["Animal"]
+    assert result[1]["parent_classes"] == []
+
+def test_find_class_no_inheritance():
+    source = """
+class Animal:
+    pass
+"""
+
+    result = find_classes(source)
+
+    assert result[0]["parent_classes"] == []
+    assert result[0]["external_bases"] == []
+
+def test_find_class_nested_inheritance():
+    source = """
+class Outer:
+    class Inner:
+        pass
+
+class Example(Outer.Inner):
+    pass
+"""
+
+    result = find_classes(source)
+
+    example = next(
+        cls for cls in result
+        if cls["name"] == "Example"
+    )
+
+    assert example["parent_classes"] == ["Outer.Inner"]
+    assert example["external_bases"] == []
 

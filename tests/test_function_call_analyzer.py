@@ -166,6 +166,7 @@ class Example:
     assert details[0]["name"] == "second"
     assert details[0]["type"] == "internal"
     assert details[0]["target"] == "Example.process.second"
+    
 def test_function_calls_inside_lambda():
     source = """
 def process():

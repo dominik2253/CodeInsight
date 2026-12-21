@@ -8,20 +8,15 @@ from codeinsight.analyzer import (
     format_structure_tree,
     find_imports,
     find_local_modules,
-)
-
-from codeinsight.analyzer import (
     get_dependency_tree,
     get_all_dependencies,
     find_cycles,
+    load_source,
+    validate_source,
 )
 
 import pytest
 
-from codeinsight.analyzer import (
-    load_source,
-    validate_source,
-)
 
 def test_load_nonexistent_file():
     with pytest.raises(FileNotFoundError):

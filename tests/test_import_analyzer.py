@@ -190,3 +190,14 @@ def test_classify_local_import_with_explicit_modules():
     result = find_imports(source, local_modules={"codeinsight"})
 
     assert result[0]["category"] == "local"
+
+def test_find_local_modules(tmp_path):
+    helper_file = tmp_path / "helpers.py"
+    helper_file.write_text("")
+
+    source_file = tmp_path / "example.py"
+    source_file.write_text("")
+
+    result = find_local_modules(source_file)
+
+    assert "helpers" in result;
