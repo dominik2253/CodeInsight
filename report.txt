@@ -2,80 +2,49 @@
 CODEINSIGHT ANALYSIS REPORT
 ==================================================
 File: example.py
-Functions found: 7
-Dependencies found: 2
+Functions found: 1
+Dependencies found: 15
 Cycles detected: 0
 
 ==================================================
 IMPORT ANALYSIS
 ==================================================
-No imports found.
+
+THIRD PARTY
+  import numpy as np (Line: 16)
+  import matplotlib.pyplot as plt (Line: 17)
+  from scipy.stats import gamma as gamma_dist (Line: 18)
 
 ==================================================
 FUNCTION OVERVIEW
 ==================================================
 
-Name: Animal.__init__
+Name: generate_icp_pulsatile
 Type: regular
-Line: 3
-Scope: class
-Parameters: self, name
-Returns: None
-Calls: None
-
-Name: Animal.speak
-Type: regular
-Line: 6
-Scope: class
-Parameters: self
-Returns: prepare_sound()
-Calls: prepare_sound
-
-Name: Animal.speak.prepare_sound
-Type: regular
-Line: 7
-Scope: function
-Parameters: None
-Returns: 'sound'
-Calls: None
-
-Name: Dog.identify
-Type: regular
-Line: 16
-Scope: class
-Parameters: None
-Returns: 'Dog'
-Calls: None
-
-Name: Dog.create
-Type: regular
-Line: 20
-Scope: class
-Parameters: cls
-Returns: cls('Buddy')
-Calls: cls
-
-Name: calculate
-Type: regular
-Line: 24
+Line: 21
 Scope: module
-Parameters: first, second
-Returns: first + second
-Calls: None
-
-Name: fetch_data
-Type: async
-Line: 28
-Scope: module
-Parameters: None
-Returns: None
-Calls: None
+Parameters: duration_s, fs, mean_icp, hr_bpm, w_two, w_three, p1_shape, p1_scale, p1_shift, p2_shape, p2_scale, p2_shift, p3_shape, p3_scale, p3_shift, amp_scale
+Returns: (t, icp_pulse)
+Calls: np.arange, int, round, ValueError, np.zeros, np.exp, gamma_dist.pdf, np.nan_to_num, np.max, RuntimeError, slice, np.linspace, np.interp, min, np.mean
 
 ==================================================
 DEPENDENCY ANALYSIS
 ==================================================
-Animal.speak -> prepare_sound (unknown)
-Dog.create -> cls (unknown)
+generate_icp_pulsatile -> np.arange (unknown)
+generate_icp_pulsatile -> int (builtin)
+generate_icp_pulsatile -> round (builtin)
+generate_icp_pulsatile -> ValueError (builtin)
+generate_icp_pulsatile -> np.zeros (unknown)
+generate_icp_pulsatile -> np.exp (unknown)
+generate_icp_pulsatile -> gamma_dist.pdf (unknown)
+generate_icp_pulsatile -> np.nan_to_num (unknown)
+generate_icp_pulsatile -> np.max (unknown)
+generate_icp_pulsatile -> RuntimeError (builtin)
+generate_icp_pulsatile -> slice (builtin)
+generate_icp_pulsatile -> np.linspace (unknown)
+generate_icp_pulsatile -> np.interp (unknown)
+generate_icp_pulsatile -> min (builtin)
+generate_icp_pulsatile -> np.mean (unknown)
 
 ==================================================
 DETECTED CYCLES
@@ -86,12 +55,4 @@ No cycles detected.
 SOURCE CODE STRUCTURE
 ==================================================
 example.py
-├── Animal
-│   ├── __init__
-│   └── speak
-│       └── prepare_sound
-├── Dog
-│   ├── identify
-│   └── create
-├── calculate
-└── fetch_data
+└── generate_icp_pulsatile
